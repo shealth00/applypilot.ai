@@ -26,6 +26,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+**From the repo root** you can also run the web dev server without `cd web`: `npm run dev` (see scripts table).
+
 ### Python domain package
 
 ```bash
@@ -37,14 +39,15 @@ pip install -e ".[dev]"
 
 ## Scripts
 
-| Command         | Description          |
-| --------------- | -------------------- |
-| `npm run zip` (repo root) | Build `applypilot.ai-complete.zip` and `applypilot.ai-source.zip`; see [`PROJECT_MAP.md`](./PROJECT_MAP.md) |
-| `npm run dev` (in `web/`) | Development server   |
-| `npm run build` (in `web/`) | Production build     |
-| `npm run start` (in `web/`) | Run production server|
-| `npm run lint` (in `web/`)  | ESLint               |
-| `pytest`        | Python domain tests  |
+| Command | Description |
+|---------|--------------|
+| `npm run zip` | Build `applypilot.ai-complete.zip` and `applypilot.ai-source.zip`; see [`PROJECT_MAP.md`](./PROJECT_MAP.md) |
+| `npm run ci:web` | `npm ci` + lint + production build inside `web/` (mirrors CI) |
+| `npm run dev` | Same as `cd web && npm run dev` |
+| `npm run lint` | Same as `cd web && npm run lint` |
+| `npm run build` | Same as `cd web && npm run build` |
+| _(in `web/` only)_ `npm run start` | Production server |
+| `pytest` (with `.venv`) | Python domain tests |
 
 ### Extra git remote (e.g. `shealthmedia`)
 
@@ -112,7 +115,8 @@ If **Deploy to GitHub Pages** fails with “Failed to create deployment” / HTT
 
 ### CI
 
-[`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml) runs lint and production build on pushes and PRs that touch `web/`.
+- [`.github/workflows/web-ci.yml`](.github/workflows/web-ci.yml) — ESLint + production **Next.js** build when `web/` changes.
+- [`.github/workflows/python-ci.yml`](.github/workflows/python-ci.yml) — **`pytest`** when `src/applypilot/` or `tests/` change.
 
 ## Usage example
 

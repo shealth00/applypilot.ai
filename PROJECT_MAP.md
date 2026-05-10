@@ -11,8 +11,8 @@ This document merges the repository layout into a single map: **what lives where
 | **Domain (Python)** | `src/applypilot/` | Job-application domain models and status transitions (library; no web dependency). |
 | **Web (Next.js)** | `web/` | UI and API surface for the product; Docker/Vercel/GitHub Pages targets. |
 | **Tests (Python)** | `tests/` | `pytest` for the domain package. |
-| **Automation** | `.github/workflows/` | Web CI, optional GitHub Pages static deploy, optional Vercel CLI deploy. |
-| **Root metadata** | `pyproject.toml`, `README.md`, `AGENTS.md` | Package definition, human docs, agent-oriented notes. |
+| **Automation** | `.github/workflows/` | Web CI, Python CI (`pytest`), optional GitHub Pages static deploy, optional Vercel CLI deploy. |
+| **Root metadata** | `package.json`, `pyproject.toml`, `README.md`, `AGENTS.md` | Root npm helpers (`npm run dev` → `web/`), Python package manifest, docs. |
 
 There is **no separate “fork” folder**: prior workstreams are merged into **`main`**; feature branches exist only as Git refs on the remote.
 
@@ -23,8 +23,11 @@ applypilot.ai/
 ├── AGENTS.md                 # Agent / contributor notes (repo-wide)
 ├── PROJECT_MAP.md            # This file — layout and navigation
 ├── README.md                 # Setup: web + Python + deploy
+├── package.json              # Root npm scripts (`dev`, `lint`, `build`, `zip`, …)
 ├── pyproject.toml            # Python package: applypilot
-├── .gitignore                # Root ignores (Python venv, caches, etc.)
+├── scripts/
+│   └── zip-project.sh       # Builds local release zips
+├── .gitignore                # Root ignores (Python venv, caches, zips)
 ├── src/
 │   └── applypilot/
 │       ├── __init__.py
@@ -42,10 +45,14 @@ applypilot.ai/
 │   ├── postcss.config.mjs
 │   ├── tsconfig.json
 │   ├── public/               # Static assets (SVG, etc.)
-│   └── src/app/              # Routes, layout, global styles, favicon
+│   └── src/
+│       ├── app/              # Routes: home, `/applications`, layout, globals
+│       └── data/
+│           └── sample-applications.ts   # Demo rows (statuses aligned with domain)
 └── .github/
     └── workflows/
         ├── web-ci.yml                    # Lint + build on web/ changes
+        ├── python-ci.yml                 # pytest when domain/tests change
         ├── deploy-github-pages.yml     # Static export → Pages (gated deploy)
         └── vercel-deploy.yml           # Manual optional Vercel CLI deploy
 ```
@@ -66,7 +73,7 @@ These appear after install or build; they are normal and reproducible.
 1. **Clone** the repository (includes `.git` history).
 2. **Web:** `cd web && npm ci`
 3. **Python:** create `.venv`, then `pip install -e ".[dev]"` from repo root.
-4. **Run web:** `cd web && npm run dev`
+4. **Run web:** `npm run dev` from repo root, or `cd web && npm run dev`
 5. **Run tests:** `pytest` (from venv, repo root).
 
 ## Archives (generated locally; ignored by Git)

@@ -24,7 +24,10 @@ applypilot.ai is a job application tracking tool with two components:
 
 See `README.md` for the full scripts table. Key commands:
 
-- **Lint (frontend):** `cd web && npm run lint`
-- **Build (frontend):** `cd web && npm run build`
-- **Dev server (frontend):** `cd web && npm run dev`
+- **Dev (frontend):** `npm run dev` from repo root, or `cd web && npm run dev`
+- **Lint (frontend):** `npm run lint` from root, or `cd web && npm run lint`
+- **Build (frontend):** `npm run build` from root, or `cd web && npm run build`
+- **Web CI parity (root):** `npm run ci:web`
 - **Python tests:** `source .venv/bin/activate && pytest`
+
+CI workflows: **`web-ci.yml`** (Next.js lint + build on `web/` changes), **`python-ci.yml`** (`pytest` when `src/` or `tests/` change).

@@ -3,6 +3,10 @@
   "private": true,
   "description": "Root scripts for applypilot.ai (web/ is the Next.js app)",
   "scripts": {
-    "zip": "bash scripts/zip-project.sh"
+    "zip": "bash scripts/zip-project.sh",
+    "dev": "npm run dev --prefix web",
+    "lint": "npm run lint --prefix web",
+    "build": "npm run build --prefix web",
+    "ci:web": "npm ci --prefix web && npm run lint --prefix web && npm run build --prefix web"
   }
 }
