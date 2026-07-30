@@ -193,7 +193,18 @@ Typical inclusions (panel-dependent):
 
 ---
 
-## E. Analyzer interview matrix (memorize)
+## E. Total lab automation & urine pre-screen (name-drop ready)
+
+### Copan WASPLab / BD Kiestra
+- Automated plating, incubation, and **digital plate imaging**
+- Techs often read colonies on-screen and select isolates for workup
+- Interview angle: improves standardization/throughput; still requires human judgment for significance, mixed cultures, and hemolysis interpretation
+
+### Sysmex UF-5000 / UF-1000i / Iris iQ200
+- Urine particle/flow pre-screen used by some labs to reduce unnecessary cultures
+- Interview angle: triage tool — does not replace culture when screen positive / clinically indicated per SOP
+
+## F. Analyzer interview matrix (memorize)
 
 | Analyzer class | Example | Detects / reports | Top failure mode | Your next step |
 |----------------|---------|-------------------|------------------|----------------|
@@ -202,6 +213,8 @@ Typical inclusions (panel-dependent):
 | AST | VITEK 2 / MicroScan / Phoenix | MICs / SIR | QC fail / purity fail | Hold results; repeat; notify lead |
 | Syndromic PCR | BioFire | Multiplex pathogens | Invalid / inhibition | Repeat; check specimen; document |
 | STI PCR | GeneXpert / Aptima | CT/NG/TV/etc. | Invalid / contamination | Repeat; clean workspace; controls |
+| Automation | WASPLab / Kiestra | Digitized culture workflow | Imaging/robotic flags | Fallback manual process; escalate service |
+| Urine screen | Sysmex UF / Iris | Pre-culture triage | False screen results | Follow reflex culture rules exactly |
 
 ---
 
