@@ -49,6 +49,7 @@
 | **Brucella agar** | Enriched anaerobic | Anaerobes | Anaerobe bench |
 | **BBE / LKV** | Selective anaerobic | *Bacteroides* group etc. | Anaerobe workup |
 | **BCYE** | Specialty enriched | *Legionella* | Requires cysteine/charcoal system |
+| **CIN** | Selective + differential | *Yersinia enterocolitica* | Bull's-eye colonies (classic teaching) |
 | **Chromogenic agars** | Differential chromogens | Urine pathogens, MRSA screen, etc. | Color = presumptive ID aid |
 
 ---
