@@ -4,6 +4,8 @@ Web application lives in [`web/`](./web/) (Next.js App Router, TypeScript, Tailw
 
 Core domain models for tracking job applications live in [`src/applypilot/`](./src/applypilot/).
 
+Hospital microbiology interview coach (Silver Cross–style complex lab prep) lives in [`interview-coach/microbiology-silver-cross/`](./interview-coach/microbiology-silver-cross/).
+
 ## Workspace location (Google Drive)
 
 The project directory may live under **Google Drive** (e.g. Google Drive for desktop). The same files are available **in the cloud** via [Google Drive](https://drive.google.com) and locally wherever Drive syncs them on your machine.
