@@ -28,7 +28,11 @@
 - [ ] Optional: print deck as PDF for tablet review
 
 ## Optional extras to create if you want more polish
-- [ ] Anki deck from morphology tables
+- [x] Anki-style flashcards (`cheat-sheets/flashcards.md`)
+- [x] Timed mock interview script (`scripts/timed-mock-interview.md`)
+- [x] CSF/body fluid STAT module (`modules/04b-csf-body-fluids.md`)
+- [x] Consolidated bench workflow manual
+- [x] Hemolysis + Gram procedure posters
 - [ ] Phone voice memos of signature answers
 - [ ] Hospital-specific platform list after interview panel reveals instruments
 - [ ] Pocket card of local critical values once hired/trained

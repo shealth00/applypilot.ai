@@ -51,17 +51,19 @@ Daily drill (30–45 min):
 | Resource | Path | Purpose |
 |----------|------|---------|
 | **Start here** | [`HOW_TO_USE.md`](./HOW_TO_USE.md) | Study order for Aug 5 |
-| Modules 0–12 | [`modules/`](./modules/) | Bench-training curriculum |
-| Cheat sheets | [`cheat-sheets/`](./cheat-sheets/) | One-page high-yield references |
+| Modules 0–12 + CSF | [`modules/`](./modules/) | Bench-training curriculum |
+| Bench workflow manual | [`atlases/bench-workflow-manual.md`](./atlases/bench-workflow-manual.md) | All benches in one checklist-style manual |
+| Cheat sheets + flashcards | [`cheat-sheets/`](./cheat-sheets/) | One-pagers + Anki-style drills |
 | Checklists | [`checklists/`](./checklists/) | Pre-shift / interview / STAT checklists |
-| Atlases | [`atlases/`](./atlases/) | Morphology, media, organisms |
+| Atlases | [`atlases/`](./atlases/) | Morphology, media, organisms, analyzers |
 | Analyzer handbook | [`atlases/analyzer-handbook.md`](./atlases/analyzer-handbook.md) | Operation, QC, errors, troubleshooting |
 | Critical values | [`checklists/critical-values.md`](./checklists/critical-values.md) | Immediate call list + documentation |
 | Question bank | [`question-bank/`](./question-bank/) | 280+ technical + behavioral prompts |
+| Timed mock interview | [`scripts/timed-mock-interview.md`](./scripts/timed-mock-interview.md) | 60–75 min scored simulation |
 | Slides | [`slides/`](./slides/) | Visual walkthrough deck |
 | Visual workflows | [`visuals/`](./visuals/) | Mermaid/process diagrams for every major path |
 | Plate-reading photos | [`visuals/plates/`](./visuals/plates/) | MAC / BAP hemolysis / chocolate colony drills |
-| Study posters | [`visuals/blood-culture-workflow-poster.png`](./visuals/blood-culture-workflow-poster.png), [`visuals/gram-morphology-poster.png`](./visuals/gram-morphology-poster.png) | Quick visual drills |
+| Study posters | [`visuals/`](./visuals/) | Blood culture, Gram procedure, morphology, hemolysis |
 | Word/PPT exports | [`exports/`](./exports/) | Study guide, cheat sheet, checklist, slides (DOCX/PPTX) |
 | 7-day script | [`scripts/7-day-study-plan.md`](./scripts/7-day-study-plan.md) | Countdown plan to August 5 |
 | Safety | [`modules/00-safety-and-biosafety.md`](./modules/00-safety-and-biosafety.md) | PPE, BSC, exposure response |

@@ -24,10 +24,11 @@
 - Practice 10 morphology scenarios out loud
 - Remake critical call script until automatic
 
-## Day 4 — Blood culture airtight
-- Read: Module 7 + blood culture cheat sheet + critical values checklist
+## Day 4 — Blood culture airtight + CSF
+- Read: Module 7 + Module 4b + blood culture cheat sheet + critical values checklist
 - Full mock: flag to final, including contaminant discussion
 - Add yeast STAT emphasis
+- Speak CSF STAT pathway once
 
 ## Day 5 — Urine, respiratory, wound, stool, STI
 - Read: Modules 8, 8b, 8c, 9, 10 + media cheat sheet

@@ -22,11 +22,22 @@ Suggested order from the export bundle + this coach:
    - `exports/Microbiology_Interview_Checklist.docx`
 
 5. **Simulate**  
+   - `scripts/timed-mock-interview.md` (timed 60–75 min)  
    - `modules/12-interview-simulation.md`  
-   - `question-bank/expanded-questions.md` (280 prompts)
+   - `question-bank/expanded-questions.md` (280 prompts)  
+   - `cheat-sheets/flashcards.md`
 
 ## Daily 4-drill (keep forever)
 1. Blood culture positive pathway (spoken)
 2. One plate read from `visuals/plates/`
 3. One critical-value callback with documentation fields
 4. One analyzer: purpose → QC → failure → next step
+
+## Extra high-yield visuals
+- `visuals/plates/` — colony morphology drills
+- `visuals/gram-stain-procedure-poster.png`
+- `visuals/hemolysis-patterns-poster.png`
+- `visuals/blood-culture-workflow-poster.png`
+- `visuals/gram-morphology-poster.png`
+- `atlases/bench-workflow-manual.md` — all benches in one place
+- `modules/04b-csf-body-fluids.md` — STAT CSF pathway
