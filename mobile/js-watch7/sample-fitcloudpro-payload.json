@@ -1,0 +1,14 @@
+{
+  "device_id": "jackson-phone",
+  "hr": 74,
+  "bloodOxygen": 97,
+  "stepCount": 420,
+  "bloodPressure": {
+    "systolic": 118,
+    "diastolic": 76
+  },
+  "temperature": 36.6,
+  "sleep": 7.1,
+  "measureTime": "2026-08-03T18:30:00Z",
+  "app": "FitCloudPro"
+}

@@ -1,0 +1,28 @@
+{
+  "readings": [
+    {
+      "patient_id": "jackson",
+      "heart_rate_bpm": 72,
+      "spo2_pct": 98,
+      "steps": 540,
+      "systolic_mmhg": 118,
+      "diastolic_mmhg": 76,
+      "skin_temp_c": 36.6,
+      "sleep_hours": 7.2,
+      "source": "apple_watch",
+      "timestamp": "2026-08-03T18:00:00Z"
+    },
+    {
+      "patient_id": "jimmy",
+      "heart_rate_bpm": 81,
+      "spo2_pct": 97,
+      "steps": 610,
+      "systolic_mmhg": 122,
+      "diastolic_mmhg": 78,
+      "skin_temp_c": 36.7,
+      "sleep_hours": 6.8,
+      "source": "garmin",
+      "timestamp": "2026-08-03T18:00:00Z"
+    }
+  ]
+}

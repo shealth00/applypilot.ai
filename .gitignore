@@ -7,6 +7,12 @@
 # Local release archives (see PROJECT_MAP.md)
 applypilot.ai-*.zip
 
+# Phone APKs (JS Watch 7 / FitCloudPro / bridge) — keep out of git
+*.apk
+*.APK
+mobile/js-watch7/apks/*
+!mobile/js-watch7/apks/README.txt
+
 # Python
 __pycache__/
 *.py[cod]

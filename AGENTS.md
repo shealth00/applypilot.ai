@@ -1,5 +1,21 @@
 # AGENTS.md
 
+## Local agent handoff (from Cloud Agent)
+
+To continue this repo on your machine instead of a Cloud Agent:
+
+1. Clone or open `https://github.com/shealth00/applypilot.ai` in **Cursor Desktop**.
+2. Fetch the branch you care about (example — vitals / Watch 7 work):
+   ```bash
+   git fetch origin
+   git checkout cursor/patient-vitals-appscript-c2d7
+   ```
+   Or stay on `main` after that PR is merged.
+3. In the Agents input, use a **local** agent (do **not** select **Cloud**).
+4. Optional: in the Agents Window, open the finished cloud run → **Move to → Local** (only if a local agent for this repo already exists).
+5. Install deps once locally: `cd web && npm ci`, and `python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"`.
+6. Cloud Secrets / VM snapshot do **not** transfer — recreate any `.env` or API keys on your machine. Drop the JS Watch 7 APK under `mobile/js-watch7/apks/` locally if needed.
+
 ## Cursor Cloud specific instructions
 
 ### Project overview
