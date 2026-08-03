@@ -45,5 +45,12 @@ See `README.md` for the full scripts table. Key commands:
 - **Build (frontend):** `npm run build` from root, or `cd web && npm run build`
 - **Web CI parity (root):** `npm run ci:web`
 - **Python tests:** `source .venv/bin/activate && pytest`
+- **Apps Script ingest tests (Jackson/Jimmy watch payloads):** `npm run test:appscript` — runs `appscript/patient-vitals-dashboard/Code.gs` against mocked Apps Script globals to verify FitCloudPro/JS Watch 7 payloads resolve to the correct patient, with no Google deployment needed.
 
-CI workflows: **`web-ci.yml`** (Next.js lint + build on `web/` changes), **`python-ci.yml`** (`pytest` when `src/` or `tests/` change).
+CI workflows: **`web-ci.yml`** (Next.js lint + build on `web/` changes), **`python-ci.yml`** (`pytest` when `src/` or `tests/` change), **`appscript-ci.yml`** (mocked ingest tests when `appscript/`, `mobile/js-watch7/`, or `scripts/appscript/` change).
+
+## JS Watch 7 / FitCloudPro — Jackson & Jimmy
+
+- Patient records for **Jackson** and **Jimmy** are seeded by `ensureSetup_()` in `Code.gs` (`DEFAULT_PATIENTS`) — created automatically on first `doPost`/`setupWorkbook`, no manual step needed.
+- Per-patient FitCloudPro population is proven by `npm run test:appscript` (23 assertions): canonical payloads, FitCloudPro field aliases, `device_id` → patient resolution via the `Devices` sheet / `DEVICE_MAP_JSON`, rejection of unmapped device ids, and the dashboard grouping readings by patient.
+- **Still an external/manual action** (cannot be done from an agent session): install the real APK on each phone (`mobile/js-watch7/apks/`, gitignored), deploy `appscript/patient-vitals-dashboard/` to a real Google account via clasp or the Apps Script editor, and confirm the real APK's JSON shape matches `mobile/js-watch7/sample-fitcloudpro-payload.json` (extend `normalizeWatchPayload_()` + add a test fixture if it differs).

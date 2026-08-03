@@ -7,6 +7,7 @@
     "dev": "npm run dev --prefix web",
     "lint": "npm run lint --prefix web",
     "build": "npm run build --prefix web",
-    "ci:web": "npm ci --prefix web && npm run lint --prefix web && npm run build --prefix web"
+    "ci:web": "npm ci --prefix web && npm run lint --prefix web && npm run build --prefix web",
+    "test:appscript": "node scripts/appscript/run-appscript-tests.mjs"
   }
 }

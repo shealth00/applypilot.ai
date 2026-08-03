@@ -81,6 +81,22 @@ Batch:
 
 Drop the FitCloudPro / bridge APK under [`mobile/js-watch7/apks/`](../../mobile/js-watch7/) (gitignored). See that folder’s README for install, device→patient mapping, and FitCloudPro field aliases. Ingest accepts both canonical fields and aliases (`hr`, `bloodOxygen`, `bloodPressure`, `device_id`, …).
 
+## Verifying ingest without a Google deployment
+
+`scripts/appscript/run-appscript-tests.mjs` runs this file’s real `doPost` /
+`normalizeWatchPayload_` / `getDashboardData` logic against mocked Apps
+Script globals (in-memory Sheets, no network) and asserts canonical
+payloads, FitCloudPro aliases, and `device_id` → patient resolution
+(`jackson-phone` / `jimmy-phone` / `DEVICE_MAP_JSON`) all land on the
+correct patient:
+
+```bash
+npm run test:appscript
+```
+
+CI (`.github/workflows/appscript-ci.yml`) runs this automatically on
+changes under `appscript/`, `mobile/js-watch7/`, or `scripts/appscript/`.
+
 ## Files
 
 - `appsscript.json` — Apps Script manifest (web app)

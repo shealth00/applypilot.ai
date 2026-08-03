@@ -103,6 +103,25 @@ Stock FitCloudPro usually syncs only to its own cloud. Options:
 2. Export CSV from the phone periodically and paste into the `Vitals` sheet (manual).
 3. Tell us the APK’s exact JSON schema after you add it — we will extend `normalizeWatchPayload_()` in `Code.gs`.
 
+## Verify the mapping before deploying
+
+You don't need a live Google Apps Script deployment to check that a FitCloudPro
+payload will land on the right patient. A mocked-GAS test harness runs
+`Code.gs`'s real ingest/normalize logic against sample payloads (including
+this folder's `sample-fitcloudpro-payload.json`) and asserts each one is
+attributed to `jackson` or `jimmy` correctly:
+
+```bash
+node scripts/appscript/run-appscript-tests.mjs
+# or: npm run test:appscript
+```
+
+If your APK's real JSON differs from the sample, add a new payload fixture
+here and a matching assertion in
+`scripts/appscript/run-appscript-tests.mjs` — that's the fastest way to
+confirm field mapping without burning a real device sync.
+
 ## Related
 
 - Dashboard + ingest: [`../../appscript/patient-vitals-dashboard/`](../../appscript/patient-vitals-dashboard/)
+- Ingest verification harness: [`../../scripts/appscript/`](../../scripts/appscript/)
