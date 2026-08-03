@@ -1,6 +1,15 @@
-# JS Watch 7 — phone APK → vitals ingest
+# JS Watch 7 — phone APK bridge (de-prioritized)
 
-JS Watch 7 Ultra pairs with a phone app (commonly **FitCloudPro** or a custom bridge APK). This folder is where you drop the APK and wire it to the patient dashboard for **Jackson** and **Jimmy**.
+The watch/APK ingestion bridge is **de-prioritized**. Manual staff entry through
+the [RPM staff console](../../appscript/patient-vitals-dashboard/) is now the
+primary workflow. When configured with `RPM_API_URL` and `RPM_API_TOKEN`, that
+console loads all patients from the authoritative FastAPI backend and writes
+manual vitals, enrollment, consent, and status operations there.
+
+This tree remains for historical bridge work, fixtures, and the standalone
+Jackson/Jimmy demo. It is not the source of truth for the production RPM roster.
+
+The content below documents the deferred device path:
 
 ```text
 Watch (JS Watch 7)
@@ -15,7 +24,7 @@ Phone APK  ──POST JSON──►  Apps Script web app (doPost)
                          Dashboard (doGet)
 ```
 
-## Drop the APK here
+## Deferred: drop the APK here
 
 Place the installable file in this directory:
 
@@ -37,9 +46,11 @@ mobile/js-watch7/apks/
 3. Pair the **JS Watch 7** over Bluetooth.
 4. Confirm the app shows HR / SpO₂ / BP / steps / sleep.
 
-## Transmission → ingestion
+## Deferred: transmission → local cache
 
-Point the phone app (or a small bridge) at the deployed Apps Script **web app URL** with `POST` + `Content-Type: application/json`.
+Point the phone app (or a small bridge) at the deployed Apps Script **web app
+URL** with `POST` + `Content-Type: application/json`. This writes the local
+Sheet cache; it does not replace the authoritative FastAPI manual-vital route.
 
 ### Preferred payload (explicit patient)
 
@@ -123,5 +134,6 @@ confirm field mapping without burning a real device sync.
 
 ## Related
 
-- Dashboard + ingest: [`../../appscript/patient-vitals-dashboard/`](../../appscript/patient-vitals-dashboard/)
+- All-patient RPM staff console: [`../../appscript/patient-vitals-dashboard/`](../../appscript/patient-vitals-dashboard/)
+- Integration and public-HTTPS requirements: [`../../docs/RPM_CONSOLE_INTEGRATION.md`](../../docs/RPM_CONSOLE_INTEGRATION.md)
 - Ingest verification harness: [`../../scripts/appscript/`](../../scripts/appscript/)

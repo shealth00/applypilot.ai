@@ -14,7 +14,7 @@ To continue this repo on your machine instead of a Cloud Agent:
 3. In the Agents input, use a **local** agent (do **not** select **Cloud**).
 4. Optional: in the Agents Window, open the finished cloud run → **Move to → Local** (only if a local agent for this repo already exists).
 5. Install deps once locally: `cd web && npm ci`, and `python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"`.
-6. Cloud Secrets / VM snapshot do **not** transfer — recreate any `.env` or API keys on your machine. Drop the JS Watch 7 APK under `mobile/js-watch7/apks/` locally if needed.
+6. Cloud Secrets / VM snapshot do **not** transfer — recreate any `.env` or API keys on your machine. Recreate Apps Script `RPM_API_URL` / `RPM_API_TOKEN` properties in the real Google project. The JS Watch 7 APK is needed only if resuming the deferred device bridge.
 
 ## Cursor Cloud specific instructions
 
@@ -45,12 +45,26 @@ See `README.md` for the full scripts table. Key commands:
 - **Build (frontend):** `npm run build` from root, or `cd web && npm run build`
 - **Web CI parity (root):** `npm run ci:web`
 - **Python tests:** `source .venv/bin/activate && pytest`
-- **Apps Script ingest tests (Jackson/Jimmy watch payloads):** `npm run test:appscript` — runs `appscript/patient-vitals-dashboard/Code.gs` against mocked Apps Script globals to verify FitCloudPro/JS Watch 7 payloads resolve to the correct patient, with no Google deployment needed.
+- **Apps Script RPM console tests:** `npm run test:appscript` — runs `appscript/patient-vitals-dashboard/Code.gs` against mocked Apps Script globals and `UrlFetchApp`; retains the Jackson/Jimmy ingest guarantees and verifies the FastAPI roster/manual-vital/consent/enrollment/status contract without a live deployment.
 
 CI workflows: **`web-ci.yml`** (Next.js lint + build on `web/` changes), **`python-ci.yml`** (`pytest` when `src/` or `tests/` change), **`appscript-ci.yml`** (mocked ingest tests when `appscript/`, `mobile/js-watch7/`, or `scripts/appscript/` change).
 
-## JS Watch 7 / FitCloudPro — Jackson & Jimmy
+## RPM staff console / Jackson & Jimmy fallback
 
-- Patient records for **Jackson** and **Jimmy** are seeded by `ensureSetup_()` in `Code.gs` (`DEFAULT_PATIENTS`) — created automatically on first `doPost`/`setupWorkbook`, no manual step needed.
-- Per-patient FitCloudPro population is proven by `npm run test:appscript` (23 assertions): canonical payloads, FitCloudPro field aliases, `device_id` → patient resolution via the `Devices` sheet / `DEVICE_MAP_JSON`, rejection of unmapped device ids, and the dashboard grouping readings by patient.
-- **Still an external/manual action** (cannot be done from an agent session): install the real APK on each phone (`mobile/js-watch7/apks/`, gitignored), deploy `appscript/patient-vitals-dashboard/` to a real Google account via clasp or the Apps Script editor, and confirm the real APK's JSON shape matches `mobile/js-watch7/sample-fitcloudpro-payload.json` (extend `normalizeWatchPayload_()` + add a test fixture if it differs).
+- Product direction is manual staff entry through an all-patient console. With
+  `RPM_API_URL` configured, FastAPI `GET /v1/roster` is authoritative and
+  `Code.gs` proxies manual vitals, CCM/BHI enrollment, RPM/CCM/BHI consent, and
+  monthly status using the operator `RPM_API_TOKEN`.
+- Google Apps Script runs on Google's servers and cannot reach `localhost`.
+  Real wiring requires a publicly reachable HTTPS FastAPI deployment, reverse
+  proxy, or temporary tunnel.
+- If `RPM_API_URL` is unset, `ensureSetup_()` seeds **Jackson** and **Jimmy** and
+  the original Sheet-backed demo remains usable. The 23 original FitCloudPro
+  assertions still protect canonical payloads, field aliases, device mapping,
+  rejection of unmapped devices, and per-patient grouping.
+- The JS Watch 7 / FitCloudPro APK bridge under `mobile/js-watch7/` is
+  **de-prioritized**. Keep its docs and fixtures, but do not treat device ingest
+  or the local Sheet as the production source of truth.
+- Real Google deployment and live API wiring remain external operations:
+  configure Script Properties in the deployed Apps Script project, restrict the
+  web app to authorized staff, and use a reachable FastAPI HTTPS URL.

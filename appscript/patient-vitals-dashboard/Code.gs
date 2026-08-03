@@ -1,18 +1,20 @@
 /**
- * Patient Vitals Watch Dashboard — Google Apps Script
- * Patients: Jackson, Jimmy
+ * RPM staff console — Google Apps Script
  *
- * Sheets used (created by Setup):
- *   - Patients: id, name, dob, notes
- *   - Vitals: timestamp, patient_id, patient_name, heart_rate_bpm,
- *             spo2_pct, steps, systolic_mmhg, diastolic_mmhg,
- *             skin_temp_c, sleep_hours, source
+ * When RPM_API_URL is configured, the FastAPI RPM service is authoritative for
+ * the patient roster, manual vitals, program enrollment, consent, and billing
+ * status. The local workbook remains a lightweight vitals cache.
+ *
+ * When RPM_API_URL is unset, the standalone Jackson/Jimmy demo remains active.
  */
 
 var PATIENTS_SHEET = 'Patients';
 var VITALS_SHEET = 'Vitals';
 var SCRIPT_PROP_KEY = 'SPREADSHEET_ID';
+var RPM_API_URL_PROP = 'RPM_API_URL';
+var RPM_API_TOKEN_PROP = 'RPM_API_TOKEN';
 
+// Demo/fallback patients only. They are not used as the API-backed roster.
 var DEFAULT_PATIENTS = [
   { id: 'jackson', name: 'Jackson', dob: '1988-04-12', notes: 'Watch linked — primary' },
   { id: 'jimmy', name: 'Jimmy', dob: '1992-09-03', notes: 'Watch linked — secondary' },
@@ -30,6 +32,10 @@ var VITALS_HEADERS = [
   'skin_temp_c',
   'sleep_hours',
   'source',
+  'weight_value',
+  'weight_unit',
+  'glucose_value',
+  'glucose_unit',
 ];
 
 /**
@@ -37,11 +43,10 @@ var VITALS_HEADERS = [
  */
 function doGet(e) {
   var template = HtmlService.createTemplateFromFile('Dashboard');
-  template.title = 'Patient Vitals Dashboard';
+  template.title = 'RPM Staff Console';
   return template
     .evaluate()
-    .setTitle('Patient Vitals — Jackson & Jimmy')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .setTitle('RPM Staff Console')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -85,15 +90,16 @@ function getDashboardData(options) {
   ensureSetup_();
   options = options || {};
   var hours = Number(options.hours) || 24;
-  var patientFilter = (options.patientId || '').toLowerCase().trim();
+  var patientFilter = String(options.patientId || '').trim();
 
-  var patients = getPatients_();
+  var rosterResult = getConsolePatients_();
+  var patients = rosterResult.patients;
   var vitals = getRecentVitals_(hours, patientFilter);
 
   var cards = patients.map(function (p) {
-    if (patientFilter && p.id !== patientFilter) return null;
+    if (patientFilter && !patientIdsEqual_(p.id, patientFilter)) return null;
     var rows = vitals.filter(function (v) {
-      return v.patient_id === p.id;
+      return patientIdsEqual_(v.patient_id, p.id);
     });
     var latest = rows.length ? rows[0] : null;
     return {
@@ -109,13 +115,370 @@ function getDashboardData(options) {
     hours: hours,
     patients: patients,
     cards: cards,
+    mode: rosterResult.mode,
+    rosterError: rosterResult.error || null,
   };
+}
+
+// --- FastAPI RPM client and dashboard actions ---
+
+function getRpmConfig_() {
+  var props = PropertiesService.getScriptProperties();
+  var url = String(props.getProperty(RPM_API_URL_PROP) || '').trim();
+  while (url.charAt(url.length - 1) === '/') {
+    url = url.slice(0, -1);
+  }
+  return {
+    url: url,
+    token: String(props.getProperty(RPM_API_TOKEN_PROP) || '').trim(),
+  };
+}
+
+function isRpmApiConfigured_() {
+  return !!getRpmConfig_().url;
+}
+
+function rpmApiRequest_(path, method, body) {
+  var config = getRpmConfig_();
+  if (!config.url) {
+    return {
+      ok: false,
+      status: 0,
+      error: 'RPM API is not configured. Set the RPM_API_URL Script Property.',
+    };
+  }
+
+  var headers = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  if (config.token) {
+    headers.Authorization = 'Bearer ' + config.token;
+  }
+
+  var options = {
+    method: String(method || 'GET').toLowerCase(),
+    headers: headers,
+    muteHttpExceptions: true,
+  };
+  if (body !== undefined && body !== null) {
+    options.payload = JSON.stringify(body);
+    options.contentType = 'application/json';
+  }
+
+  try {
+    var response = UrlFetchApp.fetch(config.url + path, options);
+    var status = response.getResponseCode();
+    var text = response.getContentText() || '';
+    var data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch (parseError) {
+        data = { message: text };
+      }
+    }
+    if (status >= 200 && status < 300) {
+      return { ok: true, status: status, data: data };
+    }
+    return {
+      ok: false,
+      status: status,
+      error: formatApiError_(data, status),
+      data: data,
+    };
+  } catch (err) {
+    console.error('RPM API request failed', err);
+    return {
+      ok: false,
+      status: 0,
+      error:
+        'Could not reach the RPM API. Verify RPM_API_URL and the public HTTPS deployment.',
+    };
+  }
+}
+
+function formatApiError_(data, status) {
+  var detail = data && data.detail;
+  if (Array.isArray(detail)) {
+    detail = detail.map(function (item) {
+      return item && item.msg ? item.msg : String(item);
+    }).join('; ');
+  } else if (detail && typeof detail === 'object') {
+    detail = detail.message || JSON.stringify(detail);
+  }
+  detail = detail || (data && data.message) || 'Unexpected response';
+  return 'RPM API returned ' + status + ': ' + detail;
+}
+
+function getRpmRoster_() {
+  return rpmApiRequest_('/v1/roster', 'GET');
+}
+
+function getConsolePatients_() {
+  if (!isRpmApiConfigured_()) {
+    return { mode: 'demo', patients: getPatients_(), error: null };
+  }
+  var result = getRpmRoster_();
+  if (!result.ok) {
+    return { mode: 'api', patients: [], error: result.error };
+  }
+  var items = result.data && Array.isArray(result.data.items) ? result.data.items : [];
+  return {
+    mode: 'api',
+    error: null,
+    patients: items.map(function (item) {
+      var programs = Array.isArray(item.programs) ? item.programs : [];
+      var notes = programs.length ? 'Programs: ' + programs.join(', ').toUpperCase() : 'No active programs';
+      if (item.transmission_gap) notes += ' · transmission gap';
+      return {
+        id: String(item.patient_id),
+        name: String(item.name || item.patient_id),
+        mrn: String(item.mrn || ''),
+        dob: '',
+        notes: notes,
+        programs: programs,
+        open_alerts: Number(item.open_alerts || 0),
+        critical_open: Number(item.critical_open || 0),
+        transmission_gap: !!item.transmission_gap,
+        last_reading_at: item.last_reading_at || null,
+      };
+    }),
+  };
+}
+
+function recordManualVital(request) {
+  request = request || {};
+  var patientId = requiredText_(request.patientId || request.patient_id, 'patientId');
+  var type = requiredText_(request.type, 'type');
+  var value;
+  if (type === 'blood_pressure') {
+    var bp = request.value || {};
+    value = {
+      systolic: requiredPositiveNumber_(bp.systolic, 'systolic'),
+      diastolic: requiredPositiveNumber_(bp.diastolic, 'diastolic'),
+    };
+  } else {
+    value = requiredPositiveNumber_(request.value, 'value');
+  }
+  var body = {
+    type: type,
+    value: value,
+    unit: requiredText_(request.unit, 'unit'),
+    timestamp: request.timestamp || new Date().toISOString(),
+    entered_by: requiredText_(request.enteredBy || request.entered_by, 'enteredBy'),
+  };
+  if (!isRpmApiConfigured_()) {
+    if (patientId !== 'jackson' && patientId !== 'jimmy') {
+      return {
+        ok: false,
+        status: 0,
+        error: 'Demo mode manual entry is limited to Jackson and Jimmy.',
+      };
+    }
+    cacheManualVital_(patientId, request.patientName || patientId, body);
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        patient_id: patientId,
+        status: 'cached',
+        source: 'manual',
+        entered_by: body.entered_by,
+        demo: true,
+      },
+    };
+  }
+  var result = rpmApiRequest_(
+    '/v1/patients/' + encodeURIComponent(patientId) + '/vitals/manual',
+    'POST',
+    body
+  );
+  if (result.ok) {
+    try {
+      cacheManualVital_(patientId, request.patientName || patientId, body);
+    } catch (cacheError) {
+      console.error('Manual vital saved to FastAPI but local cache write failed', cacheError);
+      result.cacheWarning =
+        'Reading saved to FastAPI, but the local Sheet cache could not be updated.';
+    }
+  }
+  return result;
+}
+
+function captureConsent(request) {
+  request = request || {};
+  var patientId = requiredText_(request.patientId || request.patient_id, 'patientId');
+  var body = {
+    program: requiredText_(request.program, 'program'),
+    method: requiredText_(request.method, 'method'),
+    obtained_by: requiredText_(request.obtainedBy || request.obtained_by, 'obtainedBy'),
+  };
+  copyIfPresent_(body, 'obtained_at', request.obtainedAt || request.obtained_at);
+  copyIfPresent_(body, 'expires_at', request.expiresAt || request.expires_at);
+  copyIfPresent_(body, 'revoked_at', request.revokedAt || request.revoked_at);
+  return rpmApiRequest_(
+    '/v1/patients/' + encodeURIComponent(patientId) + '/consent',
+    'POST',
+    body
+  );
+}
+
+function getConsentStatus(patientId) {
+  patientId = typeof patientId === 'object' ? patientId.patientId || patientId.patient_id : patientId;
+  patientId = requiredText_(patientId, 'patientId');
+  return rpmApiRequest_(
+    '/v1/patients/' + encodeURIComponent(patientId) + '/consent',
+    'GET'
+  );
+}
+
+function revokeConsent(request) {
+  request = request || {};
+  var patientId = requiredText_(request.patientId || request.patient_id, 'patientId');
+  var consentId = requiredText_(request.consentId || request.consent_id, 'consentId');
+  var body = {
+    revoked_by: requiredText_(request.revokedBy || request.revoked_by, 'revokedBy'),
+  };
+  copyIfPresent_(body, 'revoked_at', request.revokedAt || request.revoked_at);
+  return rpmApiRequest_(
+    '/v1/patients/' +
+      encodeURIComponent(patientId) +
+      '/consent/' +
+      encodeURIComponent(consentId) +
+      '/revoke',
+    'POST',
+    body
+  );
+}
+
+function enrollCcm(request) {
+  return enrollProgram_(request, 'ccm');
+}
+
+function enrollBhi(request) {
+  return enrollProgram_(request, 'bhi');
+}
+
+function enrollProgram_(request, program) {
+  request = request || {};
+  var body = {
+    patient_id: requiredText_(request.patientId || request.patient_id, 'patientId'),
+    program: program,
+  };
+  copyIfPresent_(body, 'mrn', request.mrn);
+  copyIfPresent_(body, 'name', request.name);
+  copyIfPresent_(body, 'dob', request.dob);
+  if (program === 'ccm') {
+    var conditions = request.conditions;
+    if (typeof conditions === 'string') {
+      conditions = conditions.split(',').map(function (condition) {
+        return condition.trim();
+      }).filter(Boolean);
+    }
+    if (conditions && conditions.length) body.conditions = conditions;
+  }
+  if (program === 'bhi') {
+    copyIfPresent_(
+      body,
+      'initiating_visit_at',
+      request.initiatingVisitAt || request.initiating_visit_at
+    );
+  }
+  return rpmApiRequest_('/v1/programs/enroll', 'POST', body);
+}
+
+function getCcmStatus(request) {
+  return getProgramStatus_('/v1/ccm/status', request);
+}
+
+function getBhiStatus(request) {
+  return getProgramStatus_('/v1/bhi/status', request);
+}
+
+function getBillingStatus(request) {
+  return getProgramStatus_('/v1/billing/status', request);
+}
+
+function getProgramStatus_(path, request) {
+  request = request || {};
+  var patientId = requiredText_(request.patientId || request.patient_id, 'patientId');
+  var month = requiredText_(request.month, 'month');
+  return rpmApiRequest_(
+    path + '?patient_id=' + encodeURIComponent(patientId) + '&month=' + encodeURIComponent(month),
+    'GET'
+  );
+}
+
+function getPatientConsoleStatus(request) {
+  request = request || {};
+  var patientId = requiredText_(request.patientId || request.patient_id, 'patientId');
+  var month = request.month || currentMonth_();
+  return {
+    patientId: patientId,
+    month: month,
+    consent: getConsentStatus(patientId),
+    rpm: getBillingStatus({ patientId: patientId, month: month }),
+    ccm: getCcmStatus({ patientId: patientId, month: month }),
+    bhi: getBhiStatus({ patientId: patientId, month: month }),
+  };
+}
+
+function currentMonth_() {
+  return new Date().toISOString().slice(0, 7);
+}
+
+function copyIfPresent_(target, key, value) {
+  if (value !== undefined && value !== null && value !== '') target[key] = value;
+}
+
+function requiredText_(value, field) {
+  var text = String(value == null ? '' : value).trim();
+  if (!text) throw new Error(field + ' is required');
+  return text;
+}
+
+function requiredPositiveNumber_(value, field) {
+  var number = Number(value);
+  if (!isFinite(number) || number <= 0) throw new Error(field + ' must be greater than 0');
+  return number;
+}
+
+function cacheManualVital_(patientId, patientName, body) {
+  ensureSetup_();
+  var reading = {
+    patient_id: patientId,
+    timestamp: body.timestamp,
+    source: 'manual',
+    patient_name: patientName,
+  };
+  if (body.type === 'heart_rate') reading.heart_rate_bpm = body.value;
+  if (body.type === 'spo2') reading.spo2_pct = body.value;
+  if (body.type === 'blood_pressure') {
+    reading.systolic_mmhg = body.value.systolic;
+    reading.diastolic_mmhg = body.value.diastolic;
+  }
+  if (body.type === 'weight') {
+    reading.weight_value = body.value;
+    reading.weight_unit = body.unit;
+  }
+  if (body.type === 'glucose') {
+    reading.glucose_value = body.value;
+    reading.glucose_unit = body.unit;
+  }
+  appendCachedReading_(reading);
 }
 
 /**
  * Manual / menu ingest for testing from the spreadsheet UI.
  */
 function ingestSampleWatchBatch() {
+  if (isRpmApiConfigured_()) {
+    SpreadsheetApp.getUi().alert(
+      'Demo seeding is disabled while RPM_API_URL is configured.'
+    );
+    return;
+  }
   ensureSetup_();
   var now = new Date();
   var samples = [];
@@ -137,28 +500,32 @@ function ingestSampleWatchBatch() {
     }
   });
   samples.forEach(ingestReading_);
-  SpreadsheetApp.getUi().alert('Ingested ' + samples.length + ' sample watch readings for Jackson & Jimmy.');
+  SpreadsheetApp.getUi().alert(
+    'Ingested ' + samples.length + ' demo watch readings for Jackson & Jimmy.'
+  );
 }
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Vitals Dashboard')
-    .addItem('1. Setup sheets (Jackson & Jimmy)', 'setupWorkbook')
-    .addItem('2. Ingest sample watch batch', 'ingestSampleWatchBatch')
-    .addItem('3. Open dashboard URL helper', 'showWebAppUrlHelp')
+    .createMenu('RPM Staff Console')
+    .addItem('1. Setup local cache/demo sheets', 'setupWorkbook')
+    .addItem('2. Seed Jackson/Jimmy demo vitals', 'ingestSampleWatchBatch')
+    .addItem('3. Open staff console URL helper', 'showWebAppUrlHelp')
     .addToUi();
 }
 
 function setupWorkbook() {
   ensureSetup_(true);
-  SpreadsheetApp.getUi().alert('Patients + Vitals sheets are ready for Jackson and Jimmy.');
+  SpreadsheetApp.getUi().alert(
+    'Local cache sheets are ready. Configure RPM_API_URL for the all-patient console.'
+  );
 }
 
 function showWebAppUrlHelp() {
   var html = HtmlService.createHtmlOutput(
     '<p>Deploy: <b>Deploy → New deployment → Web app</b>.</p>' +
-      '<p>Execute as: <b>Me</b>. Who has access: choose as needed.</p>' +
-      '<p>POST watch JSON to the web app URL. Open the same URL in a browser for the dashboard.</p>'
+      '<p>Execute as: <b>Me</b>. Restrict access to authorized staff.</p>' +
+      '<p>Set <b>RPM_API_URL</b> and <b>RPM_API_TOKEN</b> in Script Properties, then open the web app URL.</p>'
   )
     .setWidth(420)
     .setHeight(160);
@@ -169,13 +536,14 @@ function showWebAppUrlHelp() {
 
 function ensureSetup_(forcePatients) {
   var ss = getOrCreateSpreadsheet_();
+  var demoMode = !isRpmApiConfigured_();
   var patients = ss.getSheetByName(PATIENTS_SHEET);
   if (!patients) {
     patients = ss.insertSheet(PATIENTS_SHEET);
     patients.appendRow(['id', 'name', 'dob', 'notes']);
-    forcePatients = true;
+    forcePatients = demoMode;
   }
-  if (forcePatients || patients.getLastRow() < 2) {
+  if (demoMode && (forcePatients || patients.getLastRow() < 2)) {
     if (patients.getLastRow() > 1) {
       patients.getRange(2, 1, patients.getLastRow() - 1, 4).clearContent();
     }
@@ -190,14 +558,19 @@ function ensureSetup_(forcePatients) {
     vitals.appendRow(VITALS_HEADERS);
   } else if (vitals.getLastRow() === 0) {
     vitals.appendRow(VITALS_HEADERS);
+  } else {
+    // Preserve row positions while extending older cache sheets for weight/glucose.
+    vitals.getRange(1, 1, 1, VITALS_HEADERS.length).setValues([VITALS_HEADERS]);
   }
 
   var devices = ss.getSheetByName('Devices');
   if (!devices) {
     devices = ss.insertSheet('Devices');
     devices.appendRow(['device_id', 'patient_id', 'label', 'notes']);
-    devices.appendRow(['jackson-phone', 'jackson', 'Jackson phone + JS Watch 7', 'FitCloudPro / bridge APK']);
-    devices.appendRow(['jimmy-phone', 'jimmy', 'Jimmy phone + JS Watch 7', 'FitCloudPro / bridge APK']);
+    if (demoMode) {
+      devices.appendRow(['jackson-phone', 'jackson', 'Jackson phone + JS Watch 7', 'FitCloudPro / bridge APK']);
+      devices.appendRow(['jimmy-phone', 'jimmy', 'Jimmy phone + JS Watch 7', 'FitCloudPro / bridge APK']);
+    }
   }
 
   // Drop default Sheet1 if empty and unused
@@ -228,7 +601,7 @@ function getOrCreateSpreadsheet_() {
   } catch (e2) {
     // standalone web app — create a dedicated workbook
   }
-  var created = SpreadsheetApp.create('Patient Vitals — Jackson & Jimmy');
+  var created = SpreadsheetApp.create('RPM Staff Console Cache');
   props.setProperty(SCRIPT_PROP_KEY, created.getId());
   return created;
 }
@@ -264,7 +637,7 @@ function getRecentVitals_(hours, patientFilter) {
     var ts = parseTimestamp_(r[0]);
     if (!ts || ts < cutoff) continue;
     var patientId = String(r[1] || '').toLowerCase();
-    if (patientFilter && patientId !== patientFilter) continue;
+    if (patientFilter && !patientIdsEqual_(patientId, patientFilter)) continue;
     rows.push({
       timestamp: ts.toISOString(),
       patient_id: patientId,
@@ -277,6 +650,10 @@ function getRecentVitals_(hours, patientFilter) {
       skin_temp_c: numOrNull_(r[8]),
       sleep_hours: numOrNull_(r[9]),
       source: String(r[10] || ''),
+      weight_value: numOrNull_(r[11]),
+      weight_unit: String(r[12] || ''),
+      glucose_value: numOrNull_(r[13]),
+      glucose_unit: String(r[14] || ''),
     });
   }
   rows.sort(function (a, b) {
@@ -294,9 +671,12 @@ function ingestReading_(reading) {
   var patientId = String(reading.patient_id || '')
     .toLowerCase()
     .trim();
-  if (patientId !== 'jackson' && patientId !== 'jimmy') {
+  if (!patientId) {
+    throw new Error('patient_id is required (or map device_id in Devices sheet / DEVICE_MAP_JSON)');
+  }
+  if (!isRpmApiConfigured_() && patientId !== 'jackson' && patientId !== 'jimmy') {
     throw new Error(
-      'patient_id must be "jackson" or "jimmy" (or map device_id in Devices sheet / device-map.json)'
+      'Demo mode patient_id must be "jackson" or "jimmy" (or map device_id in Devices sheet / DEVICE_MAP_JSON)'
     );
   }
   var patients = getPatients_();
@@ -308,10 +688,29 @@ function ingestReading_(reading) {
   var ts = reading.timestamp ? parseTimestamp_(reading.timestamp) : new Date();
   if (!ts) ts = new Date();
 
+  return appendCachedReading_({
+    patient_id: patientId,
+    patient_name: name,
+    timestamp: ts.toISOString(),
+    heart_rate_bpm: reading.heart_rate_bpm,
+    spo2_pct: reading.spo2_pct,
+    steps: reading.steps,
+    systolic_mmhg: reading.systolic_mmhg,
+    diastolic_mmhg: reading.diastolic_mmhg,
+    skin_temp_c: reading.skin_temp_c,
+    sleep_hours: reading.sleep_hours,
+    source: reading.source || 'js_watch7',
+  });
+}
+
+function appendCachedReading_(reading) {
+  var ts = reading.timestamp ? parseTimestamp_(reading.timestamp) : new Date();
+  if (!ts) ts = new Date();
+  var patientId = String(reading.patient_id || '').trim();
   var row = [
     ts.toISOString(),
     patientId,
-    name,
+    String(reading.patient_name || patientId),
     numOrBlank_(reading.heart_rate_bpm),
     numOrBlank_(reading.spo2_pct),
     numOrBlank_(reading.steps),
@@ -320,6 +719,10 @@ function ingestReading_(reading) {
     numOrBlank_(reading.skin_temp_c),
     numOrBlank_(reading.sleep_hours),
     String(reading.source || 'js_watch7'),
+    numOrBlank_(reading.weight_value),
+    String(reading.weight_unit || ''),
+    numOrBlank_(reading.glucose_value),
+    String(reading.glucose_unit || ''),
   ];
 
   var ss = getOrCreateSpreadsheet_();
@@ -331,6 +734,10 @@ function ingestReading_(reading) {
     heart_rate_bpm: row[3],
     spo2_pct: row[4],
   };
+}
+
+function patientIdsEqual_(left, right) {
+  return String(left || '').toLowerCase() === String(right || '').toLowerCase();
 }
 
 /**
@@ -485,7 +892,7 @@ function buildAlerts_(latest) {
     alerts.push({ level: 'warn', message: 'Elevated systolic BP: ' + latest.systolic_mmhg });
   }
   if (!alerts.length) {
-    alerts.push({ level: 'ok', message: 'Latest vitals within watch thresholds' });
+    alerts.push({ level: 'ok', message: 'Latest cached vitals within dashboard thresholds' });
   }
   return alerts;
 }

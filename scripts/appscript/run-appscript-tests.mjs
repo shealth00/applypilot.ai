@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Exercises appscript/patient-vitals-dashboard/Code.gs against mocked
-// Apps Script globals to prove FitCloudPro / JS Watch 7 payloads populate
-// the right patient (Jackson or Jimmy) before a real Google deployment.
+// Exercises appscript/patient-vitals-dashboard/Code.gs against mocked Apps
+// Script globals. It retains the Jackson/Jimmy FitCloudPro guarantees and
+// verifies the RPM FastAPI contract without a live Google/API deployment.
 //
 // Usage: node scripts/appscript/run-appscript-tests.mjs
 
@@ -22,11 +22,14 @@ const codePath = path.join(
 
 const failures = [];
 let passed = 0;
+let currentSuite = 'legacy';
+const passedBySuite = { legacy: 0, rpm: 0 };
 
 function assertEqual(actual, expected, label) {
   const ok = JSON.stringify(actual) === JSON.stringify(expected);
   if (ok) {
     passed++;
+    passedBySuite[currentSuite]++;
   } else {
     failures.push(
       `${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
@@ -37,6 +40,7 @@ function assertEqual(actual, expected, label) {
 function assert(condition, label) {
   if (condition) {
     passed++;
+    passedBySuite[currentSuite]++;
   } else {
     failures.push(label);
   }
@@ -58,6 +62,12 @@ function vitalsRows(context) {
   const ss = context.getOrCreateSpreadsheet_();
   const sheet = ss.getSheetByName('Vitals');
   return sheet.getDataRange().getValues();
+}
+
+function configureApi(context) {
+  const props = context.PropertiesService.getScriptProperties();
+  props.setProperty('RPM_API_URL', 'https://rpm.example.test');
+  props.setProperty('RPM_API_TOKEN', 'operator-secret');
 }
 
 // --- Test 1: default patients are Jackson and Jimmy ---
@@ -183,7 +193,289 @@ function vitalsRows(context) {
   assertEqual(byId.jimmy.latest.heart_rate_bpm, 78, 'Jimmy card shows jimmy-only reading');
 }
 
-console.log(`\nappscript ingest tests: ${passed} passed, ${failures.length} failed`);
+currentSuite = 'rpm';
+
+// --- Test 8: manual vital uses the authenticated FastAPI contract and caches the result ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch.enqueue(201, {
+    event_id: 'evt-1',
+    patient_id: 'patient-42',
+    status: 'parsed',
+    source: 'manual',
+    entered_by: 'nurse-7',
+    observations: [],
+  });
+  const result = context.recordManualVital({
+    patientId: 'patient-42',
+    patientName: 'Ada Patient',
+    type: 'heart_rate',
+    value: 72,
+    unit: '/min',
+    timestamp: '2026-08-03T20:00:00Z',
+    enteredBy: 'nurse-7',
+  });
+  const call = context.__urlFetch.calls[0];
+  assert(result.ok === true && result.status === 201, 'Manual vital returns successful API result');
+  assertEqual(
+    call.url,
+    'https://rpm.example.test/v1/patients/patient-42/vitals/manual',
+    'Manual vital URL matches contract'
+  );
+  assertEqual(call.options.method, 'post', 'Manual vital uses POST');
+  assertEqual(
+    call.options.headers.Authorization,
+    'Bearer operator-secret',
+    'Manual vital sends operator bearer token'
+  );
+  assertEqual(
+    call.options.headers['Content-Type'],
+    'application/json',
+    'Manual vital sends JSON content type'
+  );
+  assertEqual(
+    JSON.parse(call.options.payload),
+    {
+      type: 'heart_rate',
+      value: 72,
+      unit: '/min',
+      timestamp: '2026-08-03T20:00:00Z',
+      entered_by: 'nurse-7',
+    },
+    'Manual vital body matches FastAPI schema'
+  );
+  const cached = vitalsRows(context)[1];
+  assertEqual(
+    [cached[1], cached[2], cached[3], cached[10]],
+    ['patient-42', 'Ada Patient', 72, 'manual'],
+    'Successful manual vital is cached locally'
+  );
+}
+
+// --- Test 9: consent creation and consent status use patient-scoped endpoints ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch
+    .enqueue(201, {
+      operation: 'created',
+      consent: { id: 'consent-1' },
+      consent_status: { program: 'ccm', status: 'active', active: true },
+    })
+    .enqueue(200, {
+      patient_id: 'patient/with space',
+      count: 1,
+      current: { ccm: { status: 'active' } },
+      consents: [],
+    })
+    .enqueue(200, {
+      consent: { id: 'consent/1', revoked_at: '2026-08-03T21:00:00Z' },
+      consent_status: { program: 'ccm', status: 'revoked', active: false },
+    });
+
+  const created = context.captureConsent({
+    patientId: 'patient/with space',
+    program: 'ccm',
+    method: 'verbal',
+    obtainedBy: 'nurse-7',
+  });
+  const status = context.getConsentStatus('patient/with space');
+  const revoked = context.revokeConsent({
+    patientId: 'patient/with space',
+    consentId: 'consent/1',
+    revokedBy: 'nurse-7',
+    revokedAt: '2026-08-03T21:00:00Z',
+  });
+  const [postCall, getCall, revokeCall] = context.__urlFetch.calls;
+
+  assert(created.ok && status.ok && revoked.ok, 'Consent create, status, and revoke all succeed');
+  assertEqual(
+    postCall.url,
+    'https://rpm.example.test/v1/patients/patient%2Fwith%20space/consent',
+    'Consent create URL encodes patient id'
+  );
+  assertEqual(postCall.options.method, 'post', 'Consent create uses POST');
+  assertEqual(
+    JSON.parse(postCall.options.payload),
+    { program: 'ccm', method: 'verbal', obtained_by: 'nurse-7' },
+    'Consent create body matches contract'
+  );
+  assertEqual(getCall.url, postCall.url, 'Consent status GET uses the same patient endpoint');
+  assertEqual(getCall.options.method, 'get', 'Consent status uses GET');
+  assert(!('payload' in getCall.options), 'Consent status GET sends no request body');
+  assertEqual(
+    revokeCall.url,
+    'https://rpm.example.test/v1/patients/patient%2Fwith%20space/consent/consent%2F1/revoke',
+    'Consent revoke URL encodes patient and consent ids'
+  );
+  assertEqual(revokeCall.options.method, 'post', 'Consent revoke uses POST');
+  assertEqual(
+    JSON.parse(revokeCall.options.payload),
+    { revoked_by: 'nurse-7', revoked_at: '2026-08-03T21:00:00Z' },
+    'Consent revoke body matches contract'
+  );
+}
+
+// --- Test 10: CCM and BHI enrollment use the shared program endpoint ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch
+    .enqueue(200, { patient_id: 'p-100', program: 'ccm', status: 'active' })
+    .enqueue(200, { patient_id: 'p-100', program: 'bhi', status: 'active' });
+
+  const ccm = context.enrollCcm({
+    patientId: 'p-100',
+    mrn: 'MRN-100',
+    name: 'Patient One Hundred',
+    dob: '1980-01-02',
+    conditions: 'E11.9, I10',
+  });
+  const bhi = context.enrollBhi({
+    patientId: 'p-100',
+    initiatingVisitAt: '2026-08-01T14:00:00Z',
+  });
+  const [ccmCall, bhiCall] = context.__urlFetch.calls;
+
+  assert(ccm.ok && bhi.ok, 'CCM and BHI enrollment both succeed');
+  assertEqual(
+    [ccmCall.url, bhiCall.url],
+    [
+      'https://rpm.example.test/v1/programs/enroll',
+      'https://rpm.example.test/v1/programs/enroll',
+    ],
+    'CCM and BHI use the enroll endpoint'
+  );
+  assertEqual(
+    JSON.parse(ccmCall.options.payload),
+    {
+      patient_id: 'p-100',
+      program: 'ccm',
+      mrn: 'MRN-100',
+      name: 'Patient One Hundred',
+      dob: '1980-01-02',
+      conditions: ['E11.9', 'I10'],
+    },
+    'CCM enrollment body includes conditions'
+  );
+  assertEqual(
+    JSON.parse(bhiCall.options.payload),
+    {
+      patient_id: 'p-100',
+      program: 'bhi',
+      initiating_visit_at: '2026-08-01T14:00:00Z',
+    },
+    'BHI enrollment body includes initiating visit only'
+  );
+  assertEqual(
+    [ccmCall.options.method, bhiCall.options.method],
+    ['post', 'post'],
+    'Both enrollment calls use POST'
+  );
+}
+
+// --- Test 11: configured dashboard uses the API roster, not demo constants ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch.enqueue(200, {
+    count: 3,
+    items: [
+      {
+        patient_id: 'alpha-1',
+        name: 'Alpha',
+        mrn: 'A-1',
+        programs: ['rpm'],
+        last_reading_at: '2026-08-03T18:00:00Z',
+      },
+      { patient_id: 'bravo-2', name: 'Bravo', programs: ['ccm'] },
+      { patient_id: 'charlie-3', name: 'Charlie', programs: ['bhi'] },
+    ],
+  });
+  const dashboard = context.getDashboardData({ hours: 24 });
+  const ids = dashboard.patients.map((patient) => patient.id);
+
+  assertEqual(dashboard.mode, 'api', 'Configured dashboard identifies API mode');
+  assertEqual(ids, ['alpha-1', 'bravo-2', 'charlie-3'], 'Dashboard uses every API roster item');
+  assert(!ids.includes('jackson') && !ids.includes('jimmy'), 'API roster is not hardcoded to demos');
+  assertEqual(
+    context.__urlFetch.calls[0].url,
+    'https://rpm.example.test/v1/roster',
+    'Dashboard loads GET /v1/roster'
+  );
+}
+
+// --- Test 12: unset API URL retains explicit Jackson/Jimmy demo fallback ---
+{
+  const context = freshContext();
+  const dashboard = context.getDashboardData({ hours: 24 });
+  assertEqual(dashboard.mode, 'demo', 'Unset API URL identifies demo mode');
+  assertEqual(
+    dashboard.patients.map((patient) => patient.id).sort(),
+    ['jackson', 'jimmy'],
+    'Demo fallback still seeds Jackson and Jimmy'
+  );
+  assertEqual(context.__urlFetch.calls.length, 0, 'Demo fallback makes no network call');
+}
+
+// --- Test 13: combined patient status calls consent, RPM, CCM, and BHI lookups ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch
+    .enqueue(200, { current: {} })
+    .enqueue(200, { patient_id: 'p-9', consent_status: { status: 'active' } })
+    .enqueue(200, { patient_id: 'p-9', consent_status: { status: 'active' } })
+    .enqueue(200, { patient_id: 'p-9', consent_status: { status: 'missing' } });
+  const result = context.getPatientConsoleStatus({ patientId: 'p-9', month: '2026-08' });
+
+  assert(
+    result.consent.ok && result.rpm.ok && result.ccm.ok && result.bhi.ok,
+    'Combined patient status returns all four API results'
+  );
+  assertEqual(
+    context.__urlFetch.calls.map((call) => call.url),
+    [
+      'https://rpm.example.test/v1/patients/p-9/consent',
+      'https://rpm.example.test/v1/billing/status?patient_id=p-9&month=2026-08',
+      'https://rpm.example.test/v1/ccm/status?patient_id=p-9&month=2026-08',
+      'https://rpm.example.test/v1/bhi/status?patient_id=p-9&month=2026-08',
+    ],
+    'Combined patient status calls exact contract URLs'
+  );
+  assert(
+    context.__urlFetch.calls.every((call) => call.options.method === 'get'),
+    'Combined status lookups all use GET'
+  );
+}
+
+// --- Test 14: API validation errors are returned to the UI cleanly ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch.enqueue(422, { detail: 'expires_at must be after obtained_at' });
+  const result = context.captureConsent({
+    patientId: 'p-10',
+    program: 'ccm',
+    method: 'written',
+    obtainedBy: 'nurse-8',
+  });
+  assertEqual(
+    { ok: result.ok, status: result.status, error: result.error },
+    {
+      ok: false,
+      status: 422,
+      error: 'RPM API returned 422: expires_at must be after obtained_at',
+    },
+    'FastAPI error detail is surfaced as a clean UI result'
+  );
+}
+
+console.log(
+  `\nappscript tests: ${passed} passed, ${failures.length} failed ` +
+    `(${passedBySuite.legacy} legacy + ${passedBySuite.rpm} RPM console)`
+);
 if (failures.length) {
   console.error('\nFailures:');
   for (const f of failures) console.error(' - ' + f);

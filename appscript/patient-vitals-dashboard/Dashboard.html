@@ -77,13 +77,26 @@
       }
 
       select,
+      input,
       button {
         font: inherit;
-        border-radius: 999px;
         border: 1px solid var(--line);
         background: var(--panel);
         color: var(--ink);
         padding: 10px 16px;
+      }
+
+      select,
+      button {
+        border-radius: 999px;
+      }
+
+      input {
+        border-radius: 10px;
+        min-width: 0;
+      }
+
+      button {
         cursor: pointer;
       }
 
@@ -101,6 +114,93 @@
       .meta {
         color: var(--muted);
         font-size: 0.9rem;
+      }
+
+      .console {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
+        margin: 22px 0;
+        padding: 20px;
+      }
+
+      .console h2,
+      .console h3 {
+        font-family: var(--font-display);
+        margin: 0 0 12px;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin: 14px 0;
+      }
+
+      .form-grid label {
+        color: var(--muted);
+        display: grid;
+        font-size: 0.82rem;
+        gap: 5px;
+      }
+
+      .action-row {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin: 10px 0 18px;
+      }
+
+      .action-result,
+      .status-panel {
+        background: #f7faf9;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: var(--muted);
+        font-size: 0.88rem;
+        margin-top: 10px;
+        padding: 12px;
+      }
+
+      .action-result:empty,
+      .status-panel:empty {
+        display: none;
+      }
+
+      .status-grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+
+      .status-item {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 9px;
+      }
+
+      .status-item strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .mode {
+        background: var(--accent-soft);
+        border-radius: 999px;
+        color: var(--accent);
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 650;
+        padding: 4px 9px;
+        text-transform: uppercase;
+      }
+
+      .mode.demo {
+        background: var(--warn-soft);
+        color: var(--warn);
       }
 
       .grid {
@@ -226,6 +326,10 @@
         padding: 0 18px 18px;
       }
 
+      .patient-actions {
+        padding: 0 18px 18px;
+      }
+
       .spark svg {
         width: 100%;
         height: 64px;
@@ -262,10 +366,10 @@
   <body>
     <div class="shell">
       <header class="hero">
-        <h1 class="brand">Vitals<span>.</span>Watch</h1>
+        <h1 class="brand">RPM<span>.</span>Console</h1>
         <p class="lede">
-          Live patient dashboard for <strong>Jackson</strong> and <strong>Jimmy</strong>.
-          Ingests heart rate, SpO₂, steps, BP, skin temp, and sleep from connected watches.
+          Staff console for the authoritative RPM roster, manual vitals, CCM/BHI enrollment,
+          consent, and monthly billing status.
         </p>
         <div class="toolbar">
           <label>
@@ -280,9 +384,7 @@
           <label>
             Patient
             <select id="patient">
-              <option value="">Both</option>
-              <option value="jackson">Jackson</option>
-              <option value="jimmy">Jimmy</option>
+              <option value="">All patients</option>
             </select>
           </label>
           <button class="primary" id="refreshBtn" type="button">Refresh</button>
@@ -290,11 +392,126 @@
         </div>
       </header>
 
+      <section class="console" aria-labelledby="staff-actions-title">
+        <h2 id="staff-actions-title">Staff actions</h2>
+        <span class="mode" id="modeBadge">Loading</span>
+        <div class="form-grid">
+          <label>
+            Patient
+            <select id="actionPatient">
+              <option value="">Select a patient</option>
+            </select>
+          </label>
+          <label>
+            Staff name / ID
+            <input id="staffId" autocomplete="name" placeholder="e.g. nurse-17" />
+          </label>
+        </div>
+
+        <h3>Record manual vital</h3>
+        <div class="form-grid">
+          <label>
+            Vital
+            <select id="vitalType">
+              <option value="heart_rate">Heart rate</option>
+              <option value="spo2">SpO₂</option>
+              <option value="blood_pressure">Blood pressure</option>
+              <option value="weight">Weight</option>
+              <option value="glucose">Glucose</option>
+            </select>
+          </label>
+          <label id="scalarValueLabel">
+            Value
+            <input id="vitalValue" type="number" min="0" step="any" />
+          </label>
+          <label id="systolicLabel" hidden>
+            Systolic
+            <input id="systolic" type="number" min="1" step="any" />
+          </label>
+          <label id="diastolicLabel" hidden>
+            Diastolic
+            <input id="diastolic" type="number" min="1" step="any" />
+          </label>
+          <label>
+            Unit
+            <select id="vitalUnit"></select>
+          </label>
+          <label>
+            Reading time
+            <input id="vitalTimestamp" type="datetime-local" />
+          </label>
+        </div>
+        <div class="action-row">
+          <button class="primary" id="recordVitalBtn" type="button">Record vital</button>
+        </div>
+
+        <h3>CCM / BHI enrollment</h3>
+        <div class="form-grid">
+          <label>
+            CCM conditions (comma-separated codes)
+            <input id="conditions" placeholder="E11.9, I10" />
+          </label>
+          <label>
+            BHI initiating visit
+            <input id="initiatingVisit" type="datetime-local" />
+          </label>
+        </div>
+        <div class="action-row">
+          <button class="backend-only" id="enrollCcmBtn" type="button">Enroll CCM</button>
+          <button class="backend-only" id="enrollBhiBtn" type="button">Enroll BHI</button>
+        </div>
+
+        <h3>Capture or renew consent</h3>
+        <div class="form-grid">
+          <label>
+            Program
+            <select id="consentProgram">
+              <option value="rpm">RPM</option>
+              <option value="ccm">CCM</option>
+              <option value="bhi">BHI</option>
+            </select>
+          </label>
+          <label>
+            Method
+            <select id="consentMethod">
+              <option value="verbal">Verbal</option>
+              <option value="written">Written</option>
+              <option value="electronic">Electronic</option>
+            </select>
+          </label>
+          <label>
+            Obtained at (optional)
+            <input id="obtainedAt" type="datetime-local" />
+          </label>
+          <label>
+            Expires at (optional)
+            <input id="expiresAt" type="datetime-local" />
+          </label>
+        </div>
+        <div class="action-row">
+          <button class="backend-only" id="captureConsentBtn" type="button">
+            Capture / renew consent
+          </button>
+        </div>
+
+        <h3>Consent and billable status</h3>
+        <div class="action-row">
+          <label>
+            Month
+            <input id="statusMonth" type="month" />
+          </label>
+          <button class="backend-only" id="loadStatusBtn" type="button">
+            View selected patient status
+          </button>
+        </div>
+        <div class="action-result" id="actionResult"></div>
+      </section>
+
       <div id="content"></div>
 
       <footer>
-        POST JSON to this web app URL to ingest watch readings.
-        Required field: <code>patient_id</code> = <code>jackson</code> or <code>jimmy</code>.
+        FastAPI is authoritative when <code>RPM_API_URL</code> is configured. The local Sheet is
+        a cache; when the URL is unset, a clearly labeled Jackson/Jimmy demo is used.
       </footer>
     </div>
 
@@ -302,6 +519,11 @@
       var refreshBtn = document.getElementById('refreshBtn');
       var content = document.getElementById('content');
       var statusEl = document.getElementById('status');
+      var actionResult = document.getElementById('actionResult');
+      var currentPatients = [];
+      var currentMode = 'loading';
+
+      document.getElementById('statusMonth').value = new Date().toISOString().slice(0, 7);
 
       function loadDashboard() {
         refreshBtn.disabled = true;
@@ -325,8 +547,32 @@
 
       function renderDashboard(data) {
         refreshBtn.disabled = false;
+        currentMode = data.mode || 'demo';
+        currentPatients = data.patients || [];
+        renderPatientOptions(currentPatients);
+        var badge = document.getElementById('modeBadge');
+        badge.textContent = currentMode === 'api' ? 'FastAPI · all patients' : 'Demo · Jackson/Jimmy';
+        badge.className = 'mode ' + currentMode;
+        Array.prototype.forEach.call(document.querySelectorAll('.backend-only'), function (button) {
+          button.disabled = currentMode !== 'api';
+          button.title = currentMode === 'api' ? '' : 'Configure RPM_API_URL to enable this action';
+        });
         statusEl.textContent =
-          'Updated ' + formatTime(data.generatedAt) + ' · window ' + data.hours + 'h';
+          'Updated ' +
+          formatTime(data.generatedAt) +
+          ' · window ' +
+          data.hours +
+          'h · ' +
+          data.patients.length +
+          ' patient(s)';
+
+        if (data.rosterError) {
+          content.innerHTML =
+            '<div class="error">Could not load the authoritative roster: ' +
+            escapeHtml(data.rosterError) +
+            '</div>';
+          return;
+        }
 
         if (!data.cards || !data.cards.length) {
           content.innerHTML = '<div class="empty">No patients matched the filter.</div>';
@@ -346,6 +592,8 @@
           metric('BP', formatBp(latest.systolic_mmhg, latest.diastolic_mmhg), 'mmHg'),
           metric('Skin temp', latest.skin_temp_c, '°C'),
           metric('Sleep', latest.sleep_hours, 'h'),
+          metric('Weight', latest.weight_value, latest.weight_unit || ''),
+          metric('Glucose', latest.glucose_value, latest.glucose_unit || ''),
         ].join('');
 
         var alerts = (card.alerts || [])
@@ -362,7 +610,11 @@
           '</h2>' +
           '<p>' +
           escapeHtml(card.patient.notes || '') +
-          (latest.timestamp ? ' · latest ' + formatTime(latest.timestamp) : '') +
+          (latest.timestamp
+            ? ' · cached ' + formatTime(latest.timestamp)
+            : card.patient.last_reading_at
+              ? ' · API latest ' + formatTime(card.patient.last_reading_at)
+              : '') +
           (latest.source ? ' · ' + escapeHtml(latest.source) : '') +
           '</p>' +
           '</div>' +
@@ -372,11 +624,295 @@
           '<div class="spark">' +
           sparkline(card.series || [], 'heart_rate_bpm') +
           '</div>' +
+          '<div class="patient-actions">' +
+          '<button type="button" class="status-button backend-only" data-patient-id="' +
+          escapeHtml(card.patient.id) +
+          '"' +
+          (currentMode === 'api' ? '' : ' disabled') +
+          '>View consent + billing</button>' +
+          '<div class="status-panel" data-status-for="' +
+          escapeHtml(card.patient.id) +
+          '"></div>' +
+          '</div>' +
           '<ul class="alerts">' +
           alerts +
           '</ul>' +
           '</section>'
         );
+      }
+
+      function renderPatientOptions(patients) {
+        var filter = document.getElementById('patient');
+        var action = document.getElementById('actionPatient');
+        var previousFilter = filter.value;
+        var previousAction = action.value;
+        var options = patients
+          .map(function (patient) {
+            return (
+              '<option value="' +
+              escapeHtml(patient.id) +
+              '">' +
+              escapeHtml(patient.name) +
+              (patient.mrn ? ' · ' + escapeHtml(patient.mrn) : '') +
+              '</option>'
+            );
+          })
+          .join('');
+        filter.innerHTML = '<option value="">All patients</option>' + options;
+        action.innerHTML = '<option value="">Select a patient</option>' + options;
+        if (patients.some(function (patient) { return patient.id === previousFilter; })) {
+          filter.value = previousFilter;
+        }
+        if (patients.some(function (patient) { return patient.id === previousAction; })) {
+          action.value = previousAction;
+        }
+      }
+
+      function selectedPatient() {
+        var id = document.getElementById('actionPatient').value;
+        return currentPatients.filter(function (patient) {
+          return patient.id === id;
+        })[0] || null;
+      }
+
+      function requiredActionValues() {
+        var patient = selectedPatient();
+        var staffId = document.getElementById('staffId').value.trim();
+        if (!patient) throw new Error('Select a patient.');
+        if (!staffId) throw new Error('Enter the staff name or ID.');
+        return { patient: patient, staffId: staffId };
+      }
+
+      function toIsoOrEmpty(value) {
+        return value ? new Date(value).toISOString() : '';
+      }
+
+      function runAction(label, invoker) {
+        actionResult.className = 'action-result';
+        actionResult.textContent = label + '…';
+        try {
+          invoker();
+        } catch (err) {
+          renderActionError(err);
+        }
+      }
+
+      function renderActionResponse(label, result) {
+        if (!result || !result.ok) {
+          renderActionError((result && result.error) || label + ' failed');
+          return;
+        }
+        actionResult.textContent =
+          label + ' succeeded.' + (result.cacheWarning ? ' ' + result.cacheWarning : '');
+        loadDashboard();
+      }
+
+      function renderActionError(err) {
+        actionResult.className = 'action-result error';
+        actionResult.textContent = err && err.message ? err.message : String(err);
+      }
+
+      function updateVitalFields() {
+        var type = document.getElementById('vitalType').value;
+        var units = {
+          heart_rate: ['/min'],
+          spo2: ['%'],
+          blood_pressure: ['mm[Hg]'],
+          weight: ['lb', 'kg'],
+          glucose: ['mg/dL', 'mmol/L'],
+        };
+        document.getElementById('vitalUnit').innerHTML = units[type]
+          .map(function (unit) {
+            return '<option value="' + unit + '">' + unit + '</option>';
+          })
+          .join('');
+        var isBp = type === 'blood_pressure';
+        document.getElementById('scalarValueLabel').hidden = isBp;
+        document.getElementById('systolicLabel').hidden = !isBp;
+        document.getElementById('diastolicLabel').hidden = !isBp;
+      }
+
+      function submitManualVital() {
+        runAction('Recording vital', function () {
+          var values = requiredActionValues();
+          var type = document.getElementById('vitalType').value;
+          var value =
+            type === 'blood_pressure'
+              ? {
+                  systolic: document.getElementById('systolic').value,
+                  diastolic: document.getElementById('diastolic').value,
+                }
+              : document.getElementById('vitalValue').value;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              renderActionResponse('Manual vital', result);
+            })
+            .withFailureHandler(renderActionError)
+            .recordManualVital({
+              patientId: values.patient.id,
+              patientName: values.patient.name,
+              type: type,
+              value: value,
+              unit: document.getElementById('vitalUnit').value,
+              timestamp:
+                toIsoOrEmpty(document.getElementById('vitalTimestamp').value) ||
+                new Date().toISOString(),
+              enteredBy: values.staffId,
+            });
+        });
+      }
+
+      function submitEnrollment(program) {
+        runAction('Enrolling ' + program.toUpperCase(), function () {
+          var values = requiredActionValues();
+          var request = {
+            patientId: values.patient.id,
+            name: values.patient.name,
+            mrn: values.patient.mrn || '',
+          };
+          if (program === 'ccm') request.conditions = document.getElementById('conditions').value;
+          if (program === 'bhi') {
+            request.initiatingVisitAt = toIsoOrEmpty(
+              document.getElementById('initiatingVisit').value
+            );
+          }
+          var runner = google.script.run
+            .withSuccessHandler(function (result) {
+              renderActionResponse(program.toUpperCase() + ' enrollment', result);
+            })
+            .withFailureHandler(renderActionError);
+          if (program === 'ccm') runner.enrollCcm(request);
+          else runner.enrollBhi(request);
+        });
+      }
+
+      function submitConsent() {
+        runAction('Saving consent', function () {
+          var values = requiredActionValues();
+          google.script.run
+            .withSuccessHandler(function (result) {
+              renderActionResponse('Consent', result);
+            })
+            .withFailureHandler(renderActionError)
+            .captureConsent({
+              patientId: values.patient.id,
+              program: document.getElementById('consentProgram').value,
+              method: document.getElementById('consentMethod').value,
+              obtainedBy: values.staffId,
+              obtainedAt: toIsoOrEmpty(document.getElementById('obtainedAt').value),
+              expiresAt: toIsoOrEmpty(document.getElementById('expiresAt').value),
+            });
+        });
+      }
+
+      function loadPatientStatus(patientId) {
+        if (currentMode !== 'api') {
+          renderActionError('Configure RPM_API_URL to load consent and billing status.');
+          return;
+        }
+        patientId = patientId || (selectedPatient() && selectedPatient().id);
+        if (!patientId) {
+          renderActionError('Select a patient.');
+          return;
+        }
+        var panel = Array.prototype.filter.call(
+          document.querySelectorAll('[data-status-for]'),
+          function (item) {
+            return item.getAttribute('data-status-for') === patientId;
+          }
+        )[0];
+        if (!panel) panel = actionResult;
+        panel.textContent = 'Loading consent and billing status…';
+        google.script.run
+          .withSuccessHandler(function (result) {
+            panel.innerHTML = renderStatus(result);
+          })
+          .withFailureHandler(function (err) {
+            panel.textContent = err && err.message ? err.message : String(err);
+          })
+          .getPatientConsoleStatus({
+            patientId: patientId,
+            month: document.getElementById('statusMonth').value,
+          });
+      }
+
+      function renderStatus(result) {
+        return (
+          '<div class="status-grid">' +
+          statusItem('Consent', summarizeConsent(result.consent)) +
+          statusItem('RPM billing', summarizeRpm(result.rpm)) +
+          statusItem('CCM', summarizeCcm(result.ccm)) +
+          statusItem('BHI', summarizeBhi(result.bhi)) +
+          '</div>'
+        );
+      }
+
+      function statusItem(label, value) {
+        return (
+          '<div class="status-item"><strong>' +
+          escapeHtml(label) +
+          '</strong>' +
+          escapeHtml(value) +
+          '</div>'
+        );
+      }
+
+      function apiData(result) {
+        return result && result.ok ? result.data || {} : null;
+      }
+
+      function summarizeConsent(result) {
+        var data = apiData(result);
+        if (!data) return (result && result.error) || 'Unavailable';
+        var current = data.current || {};
+        return ['rpm', 'ccm', 'bhi']
+          .map(function (program) {
+            return program.toUpperCase() + ': ' + ((current[program] || {}).status || 'unknown');
+          })
+          .join(' · ');
+      }
+
+      function summarizeRpm(result) {
+        var data = apiData(result);
+        if (!data) return (result && result.error) || 'Unavailable';
+        return (
+          '99454 ' +
+          yesNo(data['99454']) +
+          ' · 99457 ' +
+          yesNo(data['99457']) +
+          ' · consent ' +
+          ((data.consent_status || {}).status || 'unknown')
+        );
+      }
+
+      function summarizeCcm(result) {
+        var data = apiData(result);
+        if (!data) return (result && result.error) || 'Not enrolled / unavailable';
+        return (
+          '99490 ' +
+          yesNo(data['99490']) +
+          ' · minutes ' +
+          (data.care_minutes || 0) +
+          ' · consent ' +
+          ((data.consent_status || {}).status || 'unknown')
+        );
+      }
+
+      function summarizeBhi(result) {
+        var data = apiData(result);
+        if (!data) return (result && result.error) || 'Not enrolled / unavailable';
+        return (
+          'Provisional candidate ' +
+          yesNo(data.candidate_99484) +
+          ' · minutes ' +
+          (data.care_minutes || 0) +
+          ' · consent ' +
+          ((data.consent_status || {}).status || 'unknown')
+        );
+      }
+
+      function yesNo(value) {
+        return value ? 'yes' : 'no';
       }
 
       function metric(label, value, unit) {
@@ -445,6 +981,23 @@
       document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
       document.getElementById('hours').addEventListener('change', loadDashboard);
       document.getElementById('patient').addEventListener('change', loadDashboard);
+      document.getElementById('vitalType').addEventListener('change', updateVitalFields);
+      document.getElementById('recordVitalBtn').addEventListener('click', submitManualVital);
+      document.getElementById('enrollCcmBtn').addEventListener('click', function () {
+        submitEnrollment('ccm');
+      });
+      document.getElementById('enrollBhiBtn').addEventListener('click', function () {
+        submitEnrollment('bhi');
+      });
+      document.getElementById('captureConsentBtn').addEventListener('click', submitConsent);
+      document.getElementById('loadStatusBtn').addEventListener('click', function () {
+        loadPatientStatus();
+      });
+      content.addEventListener('click', function (event) {
+        var button = event.target.closest('.status-button');
+        if (button) loadPatientStatus(button.getAttribute('data-patient-id'));
+      });
+      updateVitalFields();
       loadDashboard();
     </script>
   </body>
