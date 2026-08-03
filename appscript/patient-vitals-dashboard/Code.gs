@@ -192,6 +192,14 @@ function ensureSetup_(forcePatients) {
     vitals.appendRow(VITALS_HEADERS);
   }
 
+  var devices = ss.getSheetByName('Devices');
+  if (!devices) {
+    devices = ss.insertSheet('Devices');
+    devices.appendRow(['device_id', 'patient_id', 'label', 'notes']);
+    devices.appendRow(['jackson-phone', 'jackson', 'Jackson phone + JS Watch 7', 'FitCloudPro / bridge APK']);
+    devices.appendRow(['jimmy-phone', 'jimmy', 'Jimmy phone + JS Watch 7', 'FitCloudPro / bridge APK']);
+  }
+
   // Drop default Sheet1 if empty and unused
   var sheet1 = ss.getSheetByName('Sheet1');
   if (sheet1 && ss.getSheets().length > 1 && sheet1.getLastRow() === 0) {
@@ -281,11 +289,15 @@ function ingestReading_(reading) {
   if (!reading || typeof reading !== 'object') {
     throw new Error('Reading must be an object');
   }
-  var patientId = String(reading.patient_id || reading.patientId || '')
+  reading = normalizeWatchPayload_(reading);
+
+  var patientId = String(reading.patient_id || '')
     .toLowerCase()
     .trim();
   if (patientId !== 'jackson' && patientId !== 'jimmy') {
-    throw new Error('patient_id must be "jackson" or "jimmy"');
+    throw new Error(
+      'patient_id must be "jackson" or "jimmy" (or map device_id in Devices sheet / device-map.json)'
+    );
   }
   var patients = getPatients_();
   var match = patients.filter(function (p) {
@@ -300,14 +312,14 @@ function ingestReading_(reading) {
     ts.toISOString(),
     patientId,
     name,
-    numOrBlank_(reading.heart_rate_bpm != null ? reading.heart_rate_bpm : reading.heartRate),
-    numOrBlank_(reading.spo2_pct != null ? reading.spo2_pct : reading.spo2),
+    numOrBlank_(reading.heart_rate_bpm),
+    numOrBlank_(reading.spo2_pct),
     numOrBlank_(reading.steps),
-    numOrBlank_(reading.systolic_mmhg != null ? reading.systolic_mmhg : reading.systolic),
-    numOrBlank_(reading.diastolic_mmhg != null ? reading.diastolic_mmhg : reading.diastolic),
-    numOrBlank_(reading.skin_temp_c != null ? reading.skin_temp_c : reading.skinTemp),
-    numOrBlank_(reading.sleep_hours != null ? reading.sleep_hours : reading.sleepHours),
-    String(reading.source || 'watch'),
+    numOrBlank_(reading.systolic_mmhg),
+    numOrBlank_(reading.diastolic_mmhg),
+    numOrBlank_(reading.skin_temp_c),
+    numOrBlank_(reading.sleep_hours),
+    String(reading.source || 'js_watch7'),
   ];
 
   var ss = getOrCreateSpreadsheet_();
@@ -319,6 +331,142 @@ function ingestReading_(reading) {
     heart_rate_bpm: row[3],
     spo2_pct: row[4],
   };
+}
+
+/**
+ * Normalize FitCloudPro / JS Watch 7 companion APK field names into our schema.
+ * Also resolves patient_id from Devices sheet when only device_id is present.
+ */
+function normalizeWatchPayload_(raw) {
+  var r = raw || {};
+  var nested = r.data || r.health || r.vitals || r.payload || {};
+  var merged = {};
+  Object.keys(nested).forEach(function (k) {
+    merged[k] = nested[k];
+  });
+  Object.keys(r).forEach(function (k) {
+    merged[k] = r[k];
+  });
+
+  var bp = merged.blood_pressure || merged.bloodPressure || merged.bp;
+  var systolic = firstNum_(
+    merged.systolic_mmhg,
+    merged.systolic,
+    merged.sbp,
+    typeof bp === 'object' ? bp && bp.systolic : null,
+    typeof bp === 'string' ? String(bp).split('/')[0] : null
+  );
+  var diastolic = firstNum_(
+    merged.diastolic_mmhg,
+    merged.diastolic,
+    merged.dbp,
+    typeof bp === 'object' ? bp && bp.diastolic : null,
+    typeof bp === 'string' ? String(bp).split('/')[1] : null
+  );
+
+  var patientId = String(
+    merged.patient_id || merged.patientId || merged.patient || ''
+  )
+    .toLowerCase()
+    .trim();
+  if (!patientId) {
+    patientId = resolvePatientFromDevice_(
+      merged.device_id || merged.deviceId || merged.mac || merged.imei || merged.phone_id
+    );
+  }
+
+  return {
+    patient_id: patientId,
+    timestamp:
+      merged.timestamp ||
+      merged.time ||
+      merged.ts ||
+      merged.measureTime ||
+      merged.dateTime ||
+      null,
+    heart_rate_bpm: firstNum_(
+      merged.heart_rate_bpm,
+      merged.heartRate,
+      merged.heart_rate,
+      merged.hr,
+      merged.hrm
+    ),
+    spo2_pct: firstNum_(
+      merged.spo2_pct,
+      merged.spo2,
+      merged.bloodOxygen,
+      merged.blood_oxygen,
+      merged.oxygen,
+      merged.SpO2
+    ),
+    steps: firstNum_(merged.steps, merged.step, merged.stepCount, merged.pedometer),
+    systolic_mmhg: systolic,
+    diastolic_mmhg: diastolic,
+    skin_temp_c: firstNum_(
+      merged.skin_temp_c,
+      merged.skinTemp,
+      merged.temperature,
+      merged.temp,
+      merged.bodyTemp
+    ),
+    sleep_hours: firstNum_(
+      merged.sleep_hours,
+      merged.sleepHours,
+      merged.sleep,
+      merged.sleepDuration
+    ),
+    source: String(
+      merged.source || merged.app || merged.client || 'js_watch7'
+    ),
+  };
+}
+
+function resolvePatientFromDevice_(deviceKey) {
+  if (!deviceKey) return '';
+  var key = String(deviceKey).toLowerCase().trim();
+  var map = getDeviceMap_();
+  return map[key] || '';
+}
+
+function getDeviceMap_() {
+  var map = {};
+  // Script properties: DEVICE_MAP_JSON={"aa:bb":"jackson","phone-jimmy":"jimmy"}
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty('DEVICE_MAP_JSON');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      Object.keys(parsed).forEach(function (k) {
+        map[String(k).toLowerCase()] = String(parsed[k]).toLowerCase();
+      });
+    }
+  } catch (e) {
+    // ignore bad JSON
+  }
+
+  var ss = getOrCreateSpreadsheet_();
+  var sheet = ss.getSheetByName('Devices');
+  if (!sheet) return map;
+  var values = sheet.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    var deviceId = String(values[i][0] || '')
+      .toLowerCase()
+      .trim();
+    var patientId = String(values[i][1] || '')
+      .toLowerCase()
+      .trim();
+    if (deviceId && patientId) map[deviceId] = patientId;
+  }
+  return map;
+}
+
+function firstNum_() {
+  for (var i = 0; i < arguments.length; i++) {
+    var v = arguments[i];
+    if (v === '' || v == null) continue;
+    var n = Number(v);
+    if (!isNaN(n)) return n;
+  }
+  return null;
 }
 
 function buildAlerts_(latest) {

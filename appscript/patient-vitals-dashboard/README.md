@@ -77,6 +77,10 @@ Batch:
 
 `patient_id` must be `jackson` or `jimmy`.
 
+## JS Watch 7 phone APK
+
+Drop the FitCloudPro / bridge APK under [`mobile/js-watch7/apks/`](../../mobile/js-watch7/) (gitignored). See that folder’s README for install, device→patient mapping, and FitCloudPro field aliases. Ingest accepts both canonical fields and aliases (`hr`, `bloodOxygen`, `bloodPressure`, `device_id`, …).
+
 ## Files
 
 - `appsscript.json` — Apps Script manifest (web app)
