@@ -46,6 +46,41 @@ into `Dashboard.html`, Sheet cells, or browser-side JavaScript.
 `DEVICE_MAP_JSON` is optional and belongs only to the de-prioritized watch
 bridge.
 
+## Adding patient data: per-patient vs. bulk
+
+**Per patient** — use the console UI (dashboard forms), which call the same
+enroll/consent/manual-vital endpoints described above, one action at a time.
+
+**Bulk** — Apps Script menu items **4. Setup Bulk Import sheet** and
+**5. Run Bulk Import from sheet** turn a spreadsheet into a batch importer.
+This is the recommended bulk path from Apps Script — it reuses the exact
+same per-patient endpoints (enroll, consent, manual vital) row-by-row rather
+than requiring multipart CSV upload from Apps Script (which is awkward with
+`UrlFetchApp`). Each row is independent: a bad row is recorded with a clear
+error in the `status` column and does **not** block the rest of the batch.
+
+Bulk Import sheet columns: `patient_id, mrn, name, dob, program,
+conditions, consent_method, consent_obtained_by, vital_type, vital_value,
+vital_unit, entered_by, status`. Leave `program` / `consent_method` /
+`vital_type` blank on a row to skip that step for that patient — e.g. a
+row can enroll-only, or enroll + consent + record one vital, in a single
+pass.
+
+`vital_value` accepts `"120/80"` shorthand for `blood_pressure` rows.
+
+This was proven against a real, publicly-reachable FastAPI instance (not
+mocked): a 4-row batch enrolled 3 patients across RPM/CCM with consent and
+vitals in one call, correctly rejected 1 intentionally-invalid row via the
+live server's own validation, and all 3 good patients were confirmed via a
+follow-up `GET /v1/roster`.
+
+**Alternative bulk path (backend-only, not Apps Script):** the FastAPI
+service also has its own multipart CSV bulk endpoint,
+`POST /v1/patients/bulk-upload` (patient_id, program, mrn, name, dob,
+conditions columns) — useful for scripted/CI seeding or non-Apps-Script
+clients, but it does not carry consent or vitals, so the Apps Script
+Bulk Import sheet above is the more complete option for staff.
+
 ## Public HTTPS is an infrastructure dependency
 
 **Google Apps Script runs on Google's servers and cannot reach `localhost`, a

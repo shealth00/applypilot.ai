@@ -472,6 +472,120 @@ currentSuite = 'rpm';
   );
 }
 
+// --- Test 15: bulk import processes multiple rows, each independent, mixed program/consent/vital ---
+{
+  const context = freshContext();
+  configureApi(context);
+  // Row 1: enroll only. Row 2: enroll + consent + heart_rate. Row 3: enroll + blood_pressure ("120/80").
+  context.__urlFetch
+    .enqueue(200, { patient_id: 'bulk-1', program: 'rpm', status: 'active', conditions: [] })
+    .enqueue(200, { patient_id: 'bulk-2', program: 'ccm', status: 'active', conditions: [] })
+    .enqueue(201, { operation: 'created', consent: { id: 'c-2' }, consent_status: { status: 'active' } })
+    .enqueue(201, { event_id: 'e-2', observations: [] })
+    .enqueue(200, { patient_id: 'bulk-3', program: 'rpm', status: 'active', conditions: [] })
+    .enqueue(201, { event_id: 'e-3', observations: [] });
+
+  const rows = [
+    { __sheetRow__: 2, patient_id: 'bulk-1', program: 'rpm' },
+    {
+      __sheetRow__: 3,
+      patient_id: 'bulk-2',
+      program: 'ccm',
+      consent_method: 'verbal',
+      consent_obtained_by: 'Nurse Bulk',
+      vital_type: 'heart_rate',
+      vital_value: 70,
+      vital_unit: '/min',
+      entered_by: 'Nurse Bulk',
+    },
+    {
+      __sheetRow__: 4,
+      patient_id: 'bulk-3',
+      program: 'rpm',
+      vital_type: 'blood_pressure',
+      vital_value: '120/80',
+      vital_unit: 'mm[Hg]',
+      entered_by: 'Nurse Bulk',
+    },
+  ];
+
+  const summary = context.runBulkImportFromRows_(rows);
+  assertEqual(summary.ok, 3, 'All three bulk rows succeed independently');
+  assertEqual(summary.withErrors, 0, 'No row-level errors in the clean batch');
+  assertEqual(
+    summary.rows.map((r) => r.status),
+    ['ok', 'ok', 'ok'],
+    'Each row reports ok status'
+  );
+
+  const bpCall = context.__urlFetch.calls[5];
+  assertEqual(
+    JSON.parse(bpCall.options.payload).value,
+    { systolic: 120, diastolic: 80 },
+    'blood_pressure "120/80" shorthand parses into systolic/diastolic'
+  );
+}
+
+// --- Test 16: one bad row does not block the rest of the batch, and errors are captured per-row ---
+{
+  const context = freshContext();
+  configureApi(context);
+  context.__urlFetch
+    .enqueue(200, { patient_id: 'bulk-ok', program: 'rpm', status: 'active', conditions: [] })
+    .enqueue(422, { detail: 'invalid program' })
+    .enqueue(200, { patient_id: 'bulk-ok-2', program: 'rpm', status: 'active', conditions: [] });
+
+  const rows = [
+    { __sheetRow__: 2, patient_id: 'bulk-ok', program: 'rpm' },
+    { __sheetRow__: 3, patient_id: 'bulk-bad', program: 'not-a-real-program' },
+    { __sheetRow__: 4, patient_id: 'bulk-ok-2', program: 'rpm' },
+  ];
+
+  const summary = context.runBulkImportFromRows_(rows);
+  assertEqual(summary.ok, 2, 'Two good rows still succeed despite one bad row');
+  assertEqual(summary.withErrors, 1, 'Exactly one row is flagged with an error');
+  assert(
+    summary.rows[1].status.indexOf('enroll:') === 0,
+    'Bad row status is prefixed with the failing step name'
+  );
+  assert(
+    summary.rows[0].status === 'ok' && summary.rows[2].status === 'ok',
+    'Sibling rows are unaffected by the bad row'
+  );
+}
+
+// --- Test 17: rows missing patient_id are skipped without calling the API ---
+{
+  const context = freshContext();
+  configureApi(context);
+  const rows = [{ __sheetRow__: 2, patient_id: '', program: 'rpm' }];
+  const summary = context.runBulkImportFromRows_(rows);
+  assertEqual(context.__urlFetch.calls.length, 0, 'No API call made for a row with no patient_id');
+  assertEqual(summary.rows[0].status, 'skipped: missing patient_id', 'Missing patient_id row is clearly skipped');
+}
+
+// --- Test 18: sheetRowsAsObjects_ maps a mock sheet's rows using real (non-contiguous) sheet row numbers ---
+{
+  const context = freshContext();
+  const ss = context.SpreadsheetApp.create('Bulk Import Test');
+  const sheet = ss.insertSheet('Bulk Import');
+  sheet.appendRow(context.BULK_IMPORT_HEADERS);
+  sheet.appendRow(['bulk-a', '', '', '', 'rpm', '', '', '', '', '', '', '', '']);
+  sheet.appendRow(['', '', '', '', '', '', '', '', '', '', '', '', '']); // blank row, must not desync row numbers
+  sheet.appendRow(['bulk-b', '', '', '', 'rpm', '', '', '', '', '', '', '', '']);
+
+  const rows = context.sheetRowsAsObjects_(sheet, context.BULK_IMPORT_HEADERS);
+  assertEqual(rows.length, 2, 'Blank row is excluded from parsed rows');
+  assertEqual(
+    rows.map((r) => [r.patient_id, r.__sheetRow__]),
+    [
+      ['bulk-a', 2],
+      ['bulk-b', 4],
+    ],
+    'Real sheet row numbers survive a gap caused by a blank row'
+  );
+}
+
 console.log(
   `\nappscript tests: ${passed} passed, ${failures.length} failed ` +
     `(${passedBySuite.legacy} legacy + ${passedBySuite.rpm} RPM console)`

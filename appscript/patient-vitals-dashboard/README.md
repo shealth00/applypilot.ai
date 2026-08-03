@@ -129,6 +129,17 @@ This path is **de-prioritized**. Historical bridge docs and fixtures remain
 under [`mobile/js-watch7/`](../../mobile/js-watch7/) to preserve the
 Jackson/Jimmy demo and field-alias coverage.
 
+## Adding patient data
+
+- **One at a time:** use the console (dashboard forms) — enroll, capture
+  consent, and record a manual vital per patient.
+- **In bulk:** menu → **4. Setup Bulk Import sheet**, fill one row per
+  patient/action, then **5. Run Bulk Import from sheet**. Each row can
+  enroll, capture consent, and record one vital in a single pass; rows are
+  processed independently so one bad row never blocks the rest. See
+  [`docs/RPM_CONSOLE_INTEGRATION.md`](../../docs/RPM_CONSOLE_INTEGRATION.md#adding-patient-data-per-patient-vs-bulk)
+  for the exact column layout.
+
 ## Verifying ingest without a Google deployment
 
 `scripts/appscript/run-appscript-tests.mjs` runs the real `Code.gs` against

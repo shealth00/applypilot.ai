@@ -511,7 +511,225 @@ function onOpen() {
     .addItem('1. Setup local cache/demo sheets', 'setupWorkbook')
     .addItem('2. Seed Jackson/Jimmy demo vitals', 'ingestSampleWatchBatch')
     .addItem('3. Open staff console URL helper', 'showWebAppUrlHelp')
+    .addItem('4. Setup Bulk Import sheet', 'setupBulkImportSheet')
+    .addItem('5. Run Bulk Import from sheet', 'runBulkImportFromSheet')
     .addToUi();
+}
+
+// --- Bulk import (spreadsheet -> RPM API), alternative to CSV upload ---
+//
+// Rather than a multipart CSV POST (finicky from Apps Script), staff fill a
+// "Bulk Import" sheet and each row is pushed through the SAME per-patient
+// endpoints the console UI already uses (enroll, consent, manual vital) via
+// rpmApiRequest_. One row can enroll a patient, capture consent, AND record
+// an initial vital in a single pass. Every row is independent — one bad row
+// does not stop the rest, and results are written back into a `status`
+// column so staff can see exactly what happened per row.
+
+var BULK_IMPORT_SHEET = 'Bulk Import';
+
+var BULK_IMPORT_HEADERS = [
+  'patient_id',
+  'mrn',
+  'name',
+  'dob',
+  'program', // rpm | ccm | bhi (blank = skip enrollment for this row)
+  'conditions', // ccm only, comma-separated: HTN,COPD,HF
+  'consent_method', // verbal | written | electronic (blank = skip consent for this row)
+  'consent_obtained_by',
+  'vital_type', // heart_rate | spo2 | blood_pressure | weight | glucose (blank = skip vital)
+  'vital_value', // number, or "120/80" for blood_pressure
+  'vital_unit',
+  'entered_by',
+  'status', // written back after each run: ok / per-step errors
+];
+
+function setupBulkImportSheet() {
+  var ss = getOrCreateSpreadsheet_();
+  var sheet = ss.getSheetByName(BULK_IMPORT_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(BULK_IMPORT_SHEET);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(BULK_IMPORT_HEADERS);
+    sheet.appendRow([
+      'patient-example-001',
+      'MRN-001',
+      'Example Patient',
+      '1970-01-01',
+      'ccm',
+      'HTN,COPD',
+      'verbal',
+      'Nurse Example',
+      'heart_rate',
+      '72',
+      '/min',
+      'Nurse Example',
+      '',
+    ]);
+  }
+  SpreadsheetApp.getUi().alert(
+    'Bulk Import sheet is ready. Fill one row per patient/action, then run ' +
+      '"5. Run Bulk Import from sheet". Leave program/consent_method/vital_type ' +
+      'blank on a row to skip that step for that patient.'
+  );
+}
+
+/**
+ * Reads every data row in the Bulk Import sheet and pushes each one through
+ * enrollProgram_ / captureConsent / recordManualVital against the real RPM
+ * API (or demo cache if RPM_API_URL is unset). Returns a summary and writes
+ * a per-row status back into the sheet's `status` column.
+ */
+function runBulkImportFromSheet() {
+  var ss = getOrCreateSpreadsheet_();
+  var sheet = ss.getSheetByName(BULK_IMPORT_SHEET);
+  if (!sheet) {
+    SpreadsheetApp.getUi().alert('Run "4. Setup Bulk Import sheet" first.');
+    return null;
+  }
+  var summary = runBulkImportFromRows_(sheetRowsAsObjects_(sheet, BULK_IMPORT_HEADERS));
+  writeBulkImportStatuses_(sheet, summary.rows);
+  SpreadsheetApp.getUi().alert(
+    'Bulk import complete: ' +
+      summary.ok +
+      ' row(s) fully ok, ' +
+      summary.withErrors +
+      ' row(s) had at least one error. See the status column.'
+  );
+  return summary;
+}
+
+/**
+ * Core bulk logic, separated from Sheet I/O so it can be unit tested without
+ * a real spreadsheet: given an array of row objects (matching
+ * BULK_IMPORT_HEADERS keys), runs enroll/consent/manual-vital per row against
+ * whatever rpmApiRequest_ resolves to (real API or demo/mock), and returns a
+ * structured summary. Never throws — every row's failure is captured inline
+ * so one bad row can never block the rest of the batch.
+ */
+function runBulkImportFromRows_(rows) {
+  var results = [];
+  var ok = 0;
+  var withErrors = 0;
+
+  rows.forEach(function (row) {
+    var patientId = String(row.patient_id || '').trim();
+    var sheetRow = row.__sheetRow__;
+    var steps = {};
+    var rowErrors = [];
+
+    if (!patientId) {
+      results.push({ row: sheetRow, patient_id: '', steps: {}, status: 'skipped: missing patient_id' });
+      return;
+    }
+
+    if (row.program) {
+      var enrollResult = safeStep_(function () {
+        return enrollProgram_(
+          {
+            patientId: patientId,
+            mrn: row.mrn,
+            name: row.name,
+            dob: row.dob,
+            conditions: row.conditions,
+          },
+          String(row.program).toLowerCase().trim()
+        );
+      });
+      steps.enroll = enrollResult;
+      if (!enrollResult.ok) rowErrors.push('enroll: ' + enrollResult.error);
+    }
+
+    if (row.consent_method) {
+      var consentResult = safeStep_(function () {
+        return captureConsent({
+          patientId: patientId,
+          program: row.program || 'rpm',
+          method: row.consent_method,
+          obtainedBy: row.consent_obtained_by || row.entered_by,
+        });
+      });
+      steps.consent = consentResult;
+      if (!consentResult.ok) rowErrors.push('consent: ' + consentResult.error);
+    }
+
+    if (row.vital_type) {
+      var vitalResult = safeStep_(function () {
+        return recordManualVital({
+          patientId: patientId,
+          type: row.vital_type,
+          value: parseVitalValue_(row.vital_type, row.vital_value),
+          unit: row.vital_unit,
+          enteredBy: row.entered_by || row.consent_obtained_by,
+        });
+      });
+      steps.vital = vitalResult;
+      if (!vitalResult.ok) rowErrors.push('vital: ' + vitalResult.error);
+    }
+
+    var status = rowErrors.length ? rowErrors.join(' | ') : 'ok';
+    if (rowErrors.length) {
+      withErrors++;
+    } else {
+      ok++;
+    }
+    results.push({ row: sheetRow, patient_id: patientId, steps: steps, status: status });
+  });
+
+  return { ok: ok, withErrors: withErrors, rows: results };
+}
+
+function parseVitalValue_(type, rawValue) {
+  if (String(type).trim() === 'blood_pressure' && typeof rawValue === 'string' && rawValue.indexOf('/') !== -1) {
+    var parts = rawValue.split('/');
+    return { systolic: Number(parts[0]), diastolic: Number(parts[1]) };
+  }
+  return rawValue;
+}
+
+function safeStep_(fn) {
+  try {
+    return fn();
+  } catch (err) {
+    return { ok: false, status: 0, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+function sheetRowsAsObjects_(sheet, headers) {
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  var headerRow = values[0].map(function (h) {
+    return String(h || '').trim().toLowerCase();
+  });
+  var out = [];
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    var hasData = row.some(function (cell) {
+      return String(cell || '').trim() !== '';
+    });
+    if (!hasData) continue;
+    var obj = { __sheetRow__: r + 1 }; // 1-based sheet row number, for accurate status write-back
+    headers.forEach(function (key) {
+      var col = headerRow.indexOf(key);
+      obj[key] = col === -1 ? '' : row[col];
+    });
+    out.push(obj);
+  }
+  return out;
+}
+
+function writeBulkImportStatuses_(sheet, rowResults) {
+  var values = sheet.getDataRange().getValues();
+  var headerRow = values[0].map(function (h) {
+    return String(h || '').trim().toLowerCase();
+  });
+  var statusCol = headerRow.indexOf('status');
+  if (statusCol === -1) return;
+  rowResults.forEach(function (result) {
+    if (!result.row || result.row < 2 || result.row > values.length) return;
+    sheet.getRange(result.row, statusCol + 1).setValue(result.status);
+  });
 }
 
 function setupWorkbook() {
