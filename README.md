@@ -37,6 +37,13 @@ python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
+### Patient vitals Apps Script (Jackson & Jimmy)
+
+Google Apps Script web app that stores watch vitals in Sheets and serves a dashboard:
+
+- Source: [`appscript/patient-vitals-dashboard/`](./appscript/patient-vitals-dashboard/)
+- Setup and deploy steps: [`appscript/patient-vitals-dashboard/README.md`](./appscript/patient-vitals-dashboard/README.md)
+
 ## Scripts
 
 | Command | Description |
