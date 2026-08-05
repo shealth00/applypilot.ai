@@ -30,21 +30,34 @@ Place the installable file in this directory:
 
 ```text
 mobile/js-watch7/apks/
-  FitCloudPro.apk          # or your custom bridge APK
-  README.txt               # optional notes (version, source)
+  js-watch-7-ultra-app-guide.apk   # from APKPure (see URL below)
+  FitCloudPro.apk                  # optional official sync app
+  README.txt
 ```
+
+### User-provided download
+
+| Field | Value |
+|-------|--------|
+| App | **JS Watch 7 Ultra App Guide** |
+| Package | `com.nasr.jswatch7ultraappguide` |
+| Download | [APKPure download page](https://apkpure.com/js-watch-7-ultra-app-guide/com.nasr.jswatch7ultraappguide/download) |
 
 `*.apk` files are **gitignored** (large binaries). Prefer:
 
-1. Commit only docs + config in git
-2. Attach the APK to a **GitHub Release**, or keep it on Drive and link it from `apks/README.txt`
+1. Download on your phone or laptop from the link above
+2. Save into `mobile/js-watch7/apks/` locally (or attach to a GitHub Release)
+3. Keep docs + config in git only
+
+**Important:** Package `com.nasr.jswatch7ultraappguide` is an **app guide**. Official JS Watch 7 sync is usually **FitCloudPro** (`com.topstep.fitcloudpro`). If the guide APK cannot export/POST vitals, install FitCloudPro for pairing and use a bridge (or our ingest URL) for Jackson/Jimmy.
 
 ## Install on the phone
 
-1. Enable **Install unknown apps** for your file manager / browser.
-2. Install the APK from `apks/`.
-3. Pair the **JS Watch 7** over Bluetooth.
-4. Confirm the app shows HR / SpO₂ / BP / steps / sleep.
+1. On the phone, open the [APKPure download page](https://apkpure.com/js-watch-7-ultra-app-guide/com.nasr.jswatch7ultraappguide/download) (or copy the APK from `apks/` via USB/Drive).
+2. Enable **Install unknown apps** for your browser / file manager.
+3. Install **JS Watch 7 Ultra App Guide** (`com.nasr.jswatch7ultraappguide`).
+4. If you need live watch sync, also install **FitCloudPro** and pair the **JS Watch 7** over Bluetooth.
+5. Confirm HR / SpO₂ / BP / steps / sleep appear in the companion app before wiring ingest.
 
 ## Deferred: transmission → local cache
 
