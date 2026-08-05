@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Silver Cross Microbiology Interview Coach</title>
+  <style>
+    :root {
+      --bg: #f4f7f8;
+      --ink: #14212b;
+      --muted: #5c6b75;
+      --card: #ffffff;
+      --accent: #0f6a6a;
+      --line: #d7e0e4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #dcefee 0%, transparent 40%),
+        linear-gradient(180deg, #eef3f5, var(--bg));
+      line-height: 1.45;
+    }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.15rem; margin: 28px 0 12px; color: var(--accent); }
+    p { color: var(--muted); margin: 0 0 16px; }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(20, 33, 43, 0.06);
+    }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    a.card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    a.card:hover { transform: translateY(-2px); border-color: #9ec9c9; }
+    a.card strong { display: block; margin-bottom: 6px; }
+    a.card span { color: var(--muted); font-size: 0.92rem; }
+    .pill {
+      display: inline-block;
+      background: #e5f3f3;
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    code { background: #e8eef1; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; }
+    ul { margin: 8px 0 0 18px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="hero">
+      <div class="pill">Local interview coach · Aug 5</div>
+      <h1>Silver Cross Microbiology Interview Coach</h1>
+      <p>
+        Workflow-first prep for a complex hospital microbiology bench.
+        Open files below directly in your editor/browser. Start with the pocket card, then cases.
+      </p>
+      <ul>
+        <li>Goal: sound like you’ve worked every bench</li>
+        <li>Focus: safety, STAT judgment, critical calls, analyzers, contamination control</li>
+        <li>Quick start: <code>cheat-sheets/interview-day-pocket-card.md</code></li>
+      </ul>
+    </div>
+
+    <h2>Interview day (use these first)</h2>
+    <div class="grid">
+      <a class="card" href="./cheat-sheets/interview-day-pocket-card.md"><strong>Pocket card</strong><span>Highest-yield spoken patterns</span></a>
+      <a class="card" href="./question-bank/case-vignettes.md"><strong>Case vignettes</strong><span>12 scenarios with model answers</span></a>
+      <a class="card" href="./scripts/timed-mock-interview.md"><strong>Timed mock</strong><span>60–75 min scored simulation</span></a>
+      <a class="card" href="./cheat-sheets/flashcards.md"><strong>Flashcards</strong><span>Anki-style rapid drill</span></a>
+    </div>
+
+    <h2>Core curriculum</h2>
+    <div class="grid">
+      <a class="card" href="./HOW_TO_USE.md"><strong>How to use</strong><span>Study order</span></a>
+      <a class="card" href="./README.md"><strong>Coach README</strong><span>Full resource map</span></a>
+      <a class="card" href="./atlases/bench-workflow-manual.md"><strong>Bench manual</strong><span>Every bench checklist</span></a>
+      <a class="card" href="./modules/07-blood-culture.md"><strong>Blood culture</strong><span>Flag → call → final</span></a>
+      <a class="card" href="./modules/05-gram-stain.md"><strong>Gram stain</strong><span>Procedure + morphology</span></a>
+      <a class="card" href="./modules/03-analyzers.md"><strong>Analyzers</strong><span>BACTEC, MALDI, VITEK, BioFire</span></a>
+      <a class="card" href="./modules/04b-csf-body-fluids.md"><strong>CSF / fluids</strong><span>STAT sterile-site pathway</span></a>
+      <a class="card" href="./modules/11-ast-and-resistance.md"><strong>AST / resistance</strong><span>MRSA VRE ESBL CRE D-test</span></a>
+    </div>
+
+    <h2>Visuals</h2>
+    <div class="grid">
+      <a class="card" href="./visuals/plates/README.md"><strong>Plate reads</strong><span>MAC / BAP / chocolate drills</span></a>
+      <a class="card" href="./visuals/blood-culture-workflow-poster.png"><strong>Blood culture poster</strong><span>PNG</span></a>
+      <a class="card" href="./visuals/gram-stain-procedure-poster.png"><strong>Gram procedure</strong><span>PNG</span></a>
+      <a class="card" href="./visuals/hemolysis-patterns-poster.png"><strong>Hemolysis</strong><span>PNG</span></a>
+      <a class="card" href="./visuals/workflow-diagrams.md"><strong>Mermaid workflows</strong><span>Process diagrams</span></a>
+    </div>
+
+    <h2>Exports (Word / PowerPoint)</h2>
+    <div class="grid">
+      <a class="card" href="./exports/Microbiology_Interview_Study_Guide.docx"><strong>Study guide</strong><span>DOCX</span></a>
+      <a class="card" href="./exports/Microbiology_Cheat_Sheet.docx"><strong>Cheat sheet</strong><span>DOCX</span></a>
+      <a class="card" href="./exports/Microbiology_Interview_Checklist.docx"><strong>Checklist</strong><span>DOCX</span></a>
+      <a class="card" href="./exports/Microbiology_Interview_Slides.pptx"><strong>Slides</strong><span>PPTX</span></a>
+    </div>
+
+    <h2>Local commands</h2>
+    <div class="hero">
+      <p style="margin-bottom:10px">From repo root:</p>
+      <p><code>cd interview-coach/microbiology-silver-cross && python3 -m http.server 8765</code></p>
+      <p>Then open <code>http://localhost:8765</code></p>
+    </div>
+  </main>
+</body>
+</html>

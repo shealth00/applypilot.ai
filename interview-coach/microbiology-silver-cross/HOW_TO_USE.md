@@ -1,5 +1,13 @@
 # How to Use the Full Package (Aug 5)
 
+## Local browse (recommended on interview day)
+```bash
+cd interview-coach/microbiology-silver-cross
+./serve-local.sh
+# open http://localhost:8765
+```
+Or open `index.html` / start with `cheat-sheets/interview-day-pocket-card.md`.
+
 Suggested order from the export bundle + this coach:
 
 1. **Read once end-to-end**  
@@ -23,9 +31,14 @@ Suggested order from the export bundle + this coach:
 
 5. **Simulate**  
    - `scripts/timed-mock-interview.md` (timed 60–75 min)  
+   - `question-bank/case-vignettes.md` (12 model-answer cases)  
    - `modules/12-interview-simulation.md`  
    - `question-bank/expanded-questions.md` (280 prompts)  
    - `cheat-sheets/flashcards.md`
+
+6. **Interview day only**  
+   - `cheat-sheets/interview-day-pocket-card.md`  
+   - Re-speak blood culture + CSF + critical call once
 
 ## Daily 4-drill (keep forever)
 1. Blood culture positive pathway (spoken)

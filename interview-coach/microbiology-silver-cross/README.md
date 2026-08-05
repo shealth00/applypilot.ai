@@ -50,7 +50,9 @@ Daily drill (30–45 min):
 
 | Resource | Path | Purpose |
 |----------|------|---------|
-| **Start here** | [`HOW_TO_USE.md`](./HOW_TO_USE.md) | Study order for Aug 5 |
+| **Start here** | [`HOW_TO_USE.md`](./HOW_TO_USE.md) / [`index.html`](./index.html) | Study order + local browser menu |
+| Interview-day pocket card | [`cheat-sheets/interview-day-pocket-card.md`](./cheat-sheets/interview-day-pocket-card.md) | Spoken patterns for today |
+| Case vignettes | [`question-bank/case-vignettes.md`](./question-bank/case-vignettes.md) | 12 scenarios with model answers |
 | Modules 0–12 + CSF | [`modules/`](./modules/) | Bench-training curriculum |
 | Bench workflow manual | [`atlases/bench-workflow-manual.md`](./atlases/bench-workflow-manual.md) | All benches in one checklist-style manual |
 | Cheat sheets + flashcards | [`cheat-sheets/`](./cheat-sheets/) | One-pagers + Anki-style drills |
